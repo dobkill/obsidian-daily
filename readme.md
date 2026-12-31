@@ -9,11 +9,11 @@
 5. [设置项与同步规则](./docs/当前设计文档/05-设置项与同步规则.md)
 6. [快速记录格式规范](./docs/markdown——type.md)
 
-## 运行
+## 运行与构建
 
 ```bash
 npm install
 npm run build
 ```
 
-构建产物会生成到 `project-manager/`，同时同步根目录 `main.js`。
+构建脚本会将 `src/` 编译并合并 `src/styles/*.css` 模块化样式，输出到 `project-manager/`，同时同步根目录 `main.js` 与 `styles.css`。

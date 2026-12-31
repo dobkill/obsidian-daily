@@ -1,6 +1,6 @@
 import { setIcon } from "obsidian";
-import { Task, TaskOccurrence, TaskRecurrence, TaskStatus } from "../types";
-import { recurrenceLabel, statusLabel } from "../domain/taskRules";
+import { Task, TaskOccurrence, TaskStatus } from "../types";
+import { formatTaskRecurrenceSummary, statusLabel } from "../domain/taskRules";
 
 type MaybePromise = void | Promise<void>;
 
@@ -22,17 +22,23 @@ export function renderCompositeOccurrenceCards(container: HTMLElement, options: 
   if (options.childOccurrences.length === 0) {
     return;
   }
-  const grid = container.createDiv({ cls: `pm-subtask-grid pm-subtask-card-grid ${options.compact ? "is-compact" : ""}` });
+  const grid = container.createDiv({ cls: `pm-subtask-grid ${options.compact ? "is-compact" : ""}` });
 
   options.childOccurrences.forEach((child) => {
     const card = grid.createDiv({
-      cls: `pm-subtask-card pm-subtask-task is-interactive ${options.compact ? "is-compact" : ""} ${child.completed ? "is-complete" : ""}`
+      cls: `pm-subtask-card is-interactive ${options.compact ? "is-compact" : ""} ${child.completed ? "is-complete" : ""}`
     });
     card.setAttribute("role", "button");
     card.tabIndex = 0;
     card.title = child.title;
     bindActivation(card, () => options.onToggleChildOccurrence(child));
-    renderSubtaskCardBody(card, child.title, options.compact ? [] : [formatTaskRecurrenceLabel(child.recurrence), formatOptionalTimeRange(child)]);
+
+    const recSummary = formatTaskRecurrenceSummary(child.recurrence, child.recurrenceCount, child.recurrenceUntil, true);
+    renderSubtaskCardBody(
+      card,
+      child.title,
+      options.compact ? [] : [recSummary, formatOptionalTimeRange(child)]
+    );
 
     if (options.compact) {
       return;
@@ -45,8 +51,9 @@ export function renderCompositeOccurrenceCards(container: HTMLElement, options: 
 
 export function renderAttachedCompositeTaskCards(container: HTMLElement, options: AttachedCompositeTaskCardsOptions): void {
   options.tasks.forEach((task) => {
-    const card = container.createDiv({ cls: `pm-subtask-card pm-subtask-task is-${task.status}` });
-    renderSubtaskCardBody(card, task.title, [formatTaskRecurrenceLabel(task.recurrence), formatTaskStatusLabel(task.status), formatOptionalTimeRange(task)]);
+    const card = container.createDiv({ cls: `pm-subtask-card is-${task.status}` });
+    const recSummary = formatTaskRecurrenceSummary(task.recurrence, task.recurrenceCount, task.recurrenceUntil, true);
+    renderSubtaskCardBody(card, task.title, [recSummary, formatTaskStatusLabel(task.status), formatOptionalTimeRange(task)]);
     if (!options.onEditTask) {
       return;
     }
@@ -57,10 +64,6 @@ export function renderAttachedCompositeTaskCards(container: HTMLElement, options
 
 export function formatOptionalTimeRange(item: Pick<Task | TaskOccurrence, "startTime" | "endTime">): string {
   return item.startTime && item.endTime ? `${item.startTime}-${item.endTime}` : "";
-}
-
-export function formatTaskRecurrenceLabel(recurrence: TaskRecurrence): string {
-  return recurrenceLabel(recurrence);
 }
 
 export function formatTaskStatusLabel(status: TaskStatus): string {
@@ -88,7 +91,13 @@ function bindActivation(element: HTMLElement, handler: () => MaybePromise): void
   });
 }
 
-function appendIconAction(container: HTMLElement, icon: string, label: string, extraClass: string, handler: () => MaybePromise): void {
+function appendIconAction(
+  container: HTMLElement,
+  icon: string,
+  label: string,
+  extraClass: string,
+  handler: () => MaybePromise
+): void {
   const button = container.createEl("button", {
     cls: `pm-subtask-action pm-subtask-icon-action ${extraClass}`.trim(),
     attr: {

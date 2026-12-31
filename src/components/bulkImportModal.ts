@@ -1,5 +1,6 @@
 import { App, ButtonComponent, Modal, Notice, Setting } from "obsidian";
 import { ProjectManagementStore } from "../storage/store";
+import { applyPmThemeMode } from "../utils/themeMode";
 import { recurrenceLabel } from "../domain/taskRules";
 
 export type ImportSourceFormat = "data-migration" | "markdown-planned" | "markdown-minimal";
@@ -24,6 +25,7 @@ export class BulkImportModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("pm-modal", "pm-bulk-import-modal");
+    applyPmThemeMode(contentEl, this.options.store.getConfig());
     contentEl.createEl("h2", { text: this.options.title });
     const projectName = this.options.projectId ? this.options.store.getProject(this.options.projectId)?.name ?? "当前项目" : "";
 

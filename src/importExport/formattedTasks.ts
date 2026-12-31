@@ -332,7 +332,7 @@ function parseTaskLine(
       startTime: dateMatch?.[2],
       endTime: dateMatch?.[3],
       recurrence: (repeatMatch?.[1] as TaskRecurrence | undefined) ?? "daily",
-      recurrenceCount: countMatch ? Number(countMatch[1]) : SINGLE_TASK_RECURRENCE_COUNT,
+      recurrenceCount: countMatch ? Number(countMatch[1]) : untilMatch ? null : SINGLE_TASK_RECURRENCE_COUNT,
       recurrenceUntil: untilMatch?.[1] ?? null,
       occurrenceDates: customDates.length > 0 ? customDates : undefined,
       status: (statusMatch?.[1] as TaskStatus | undefined) ?? (context.completed ? "done" : "todo"),

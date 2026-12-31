@@ -1,0 +1,864 @@
+/* ==========================================================================
+   Proposal G (Obsidian-Adaptive Edition):
+   Dynamic Theme Tokens Bound to Obsidian Global Theme & Global Accent Color
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Light Theme Surface & Global Accent Tokens (Default when Obsidian is Light)
+   -------------------------------------------------------------------------- */
+.pm-view,
+.pm-modal,
+.pm-settings-container,
+body.theme-light .pm-theme-obsidian,
+.pm-theme-light {
+  color-scheme: light;
+
+  /* Surfaces derived directly from active Obsidian theme */
+  --pm-canvas: color-mix(in srgb, var(--background-secondary, #f6f8fb) 74%, var(--background-primary, #ffffff) 26%);
+  --pm-sidebar-bg: var(--background-secondary, #f6f8fb);
+  --pm-sheet: var(--background-primary, #ffffff);
+  --pm-card: var(--background-primary, #ffffff);
+  --pm-sheet-subtle: color-mix(in srgb, var(--background-secondary, #f1f5f9) 62%, var(--background-primary, #ffffff) 38%);
+  --pm-pill-track: color-mix(in srgb, var(--background-modifier-border, #e2e8f0) 52%, var(--background-secondary, #f1f5f9) 48%);
+  --pm-pill-hover: color-mix(in srgb, var(--background-modifier-border, #cbd5e1) 76%, var(--background-secondary, #f1f5f9) 24%);
+  --pm-hover-row: var(--background-modifier-hover, rgba(15, 23, 42, 0.045));
+
+  --pm-border: var(--background-modifier-border, #e5e9f0);
+  --pm-border-subtle: color-mix(in srgb, var(--pm-border) 62%, transparent);
+  --pm-border-strong: var(
+    --background-modifier-border-hover,
+    color-mix(in srgb, var(--pm-border) 72%, var(--text-muted, #64748b) 28%)
+  );
+
+  --pm-text-strong: var(--text-normal, #0f172a);
+  --pm-text-body: color-mix(in srgb, var(--text-normal, #1e293b) 88%, var(--text-muted, #64748b) 12%);
+  --pm-text-sub: var(--text-muted, #64748b);
+  --pm-text-dim: var(--text-faint, #94a3b8);
+
+  /* Obsidian Global Accent Color (--interactive-accent / 外观 -> 主题色) */
+  --pm-accent: var(--interactive-accent, var(--color-accent, #3b82f6));
+  --pm-accent-hover: var(
+    --interactive-accent-hover,
+    var(--color-accent-1, color-mix(in srgb, var(--pm-accent) 86%, #000000))
+  );
+  --pm-accent-on: var(--text-on-accent, #ffffff);
+  --pm-accent-bg: color-mix(in srgb, var(--pm-accent) 13%, var(--pm-sheet));
+  --pm-accent-lane: color-mix(in srgb, var(--pm-accent) 6.5%, var(--pm-sheet));
+  --pm-accent-border: color-mix(in srgb, var(--pm-accent) 34%, var(--pm-border));
+  --pm-accent-text: color-mix(in srgb, var(--color-accent, var(--pm-accent)) 86%, var(--pm-text-strong));
+  --pm-accent-glow: color-mix(in srgb, var(--pm-accent) 26%, transparent);
+
+  /* Obsidian Theme Semantic Multi-Color Palette (--color-*) */
+  --pm-blue: var(--color-blue, #3b82f6);
+  --pm-blue-hover: color-mix(in srgb, var(--pm-blue) 86%, #000000);
+  --pm-blue-bg: color-mix(in srgb, var(--pm-blue) 12%, var(--pm-sheet));
+  --pm-blue-border: color-mix(in srgb, var(--pm-blue) 30%, var(--pm-border));
+  --pm-blue-text: color-mix(in srgb, var(--pm-blue) 84%, var(--pm-text-strong));
+
+  --pm-emerald: var(--color-green, #10b981);
+  --pm-emerald-bg: color-mix(in srgb, var(--pm-emerald) 12%, var(--pm-sheet));
+  --pm-emerald-lane: color-mix(in srgb, var(--pm-emerald) 6.5%, var(--pm-sheet));
+  --pm-emerald-border: color-mix(in srgb, var(--pm-emerald) 32%, var(--pm-border));
+  --pm-emerald-text: color-mix(in srgb, var(--pm-emerald) 84%, var(--pm-text-strong));
+
+  --pm-violet: var(--color-purple, #8b5cf6);
+  --pm-violet-bg: color-mix(in srgb, var(--pm-violet) 12%, var(--pm-sheet));
+  --pm-violet-border: color-mix(in srgb, var(--pm-violet) 30%, var(--pm-border));
+  --pm-violet-text: color-mix(in srgb, var(--pm-violet) 84%, var(--pm-text-strong));
+
+  --pm-amber: var(--color-orange, #f59e0b);
+  --pm-amber-bg: color-mix(in srgb, var(--pm-amber) 13%, var(--pm-sheet));
+  --pm-amber-border: color-mix(in srgb, var(--pm-amber) 34%, var(--pm-border));
+  --pm-amber-text: color-mix(in srgb, var(--pm-amber) 82%, var(--pm-text-strong));
+
+  --pm-rose: var(--color-red, #f43f5e);
+  --pm-rose-bg: color-mix(in srgb, var(--pm-rose) 12%, var(--pm-sheet));
+  --pm-rose-border: color-mix(in srgb, var(--pm-rose) 30%, var(--pm-border));
+  --pm-rose-text: color-mix(in srgb, var(--pm-rose) 84%, var(--pm-text-strong));
+
+  --pm-cyan: var(--color-cyan, #06b6d4);
+  --pm-cyan-bg: color-mix(in srgb, var(--pm-cyan) 12%, var(--pm-sheet));
+  --pm-cyan-border: color-mix(in srgb, var(--pm-cyan) 30%, var(--pm-border));
+  --pm-cyan-text: color-mix(in srgb, var(--pm-cyan) 82%, var(--pm-text-strong));
+
+  --pm-slate: var(--text-muted, #64748b);
+  --pm-slate-bg: color-mix(in srgb, var(--pm-slate) 11%, var(--pm-sheet));
+  --pm-slate-border: color-mix(in srgb, var(--pm-slate) 24%, var(--pm-border));
+  --pm-slate-text: var(--pm-text-sub);
+
+  --pm-status-todo: var(--text-faint, #94a3b8);
+  --pm-status-doing: var(--pm-accent);
+  --pm-status-blocked: var(--pm-amber);
+  --pm-status-done: var(--pm-emerald);
+  --pm-danger: var(--pm-rose);
+
+  /* 5-Level Heatmap Scale Driven by Obsidian Global Accent Color */
+  --pm-heat-0: var(--pm-pill-track);
+  --pm-heat-1: color-mix(in srgb, var(--pm-accent) 26%, var(--pm-pill-track));
+  --pm-heat-2: color-mix(in srgb, var(--pm-accent) 50%, var(--pm-pill-track));
+  --pm-heat-3: color-mix(in srgb, var(--pm-accent) 75%, var(--pm-pill-track));
+  --pm-heat-4: var(--pm-accent);
+
+  --pm-dot-grid: color-mix(in srgb, var(--pm-border-strong) 65%, transparent);
+  --pm-shadow-card: 0 2px 8px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.025);
+  --pm-shadow-pill: 0 1px 3px rgba(15, 23, 42, 0.07);
+  --pm-shadow-float: 0 14px 36px rgba(15, 23, 42, 0.13), 0 2px 8px rgba(15, 23, 42, 0.05);
+
+  --pm-radius-xs: 6px;
+  --pm-radius-sm: 8px;
+  --pm-radius-md: 12px;
+  --pm-radius-lg: 14px;
+  --pm-radius-xl: 16px;
+  box-sizing: border-box;
+}
+
+/* --------------------------------------------------------------------------
+   2. Dark Theme Surface & Global Accent Tokens (When Obsidian is Dark Mode)
+   3-Tier Hue-Preserving Elevation: --pm-canvas -> --pm-sheet -> --pm-card
+   -------------------------------------------------------------------------- */
+body.theme-dark .pm-view:not(.pm-theme-light),
+body.theme-dark .pm-modal:not(.pm-theme-light),
+body.theme-dark .pm-settings-container:not(.pm-theme-light),
+body.theme-dark .pm-theme-obsidian,
+.pm-theme-dark {
+  color-scheme: dark;
+
+  --pm-canvas: var(--background-primary, #1e1e1e);
+  --pm-sidebar-bg: var(--background-secondary, #262626);
+  --pm-sheet: color-mix(in srgb, var(--background-primary, #1e1e1e) 94%, var(--text-normal, #ffffff) 6%);
+  --pm-card: color-mix(in srgb, var(--background-primary, #1e1e1e) 88.5%, var(--text-normal, #ffffff) 11.5%);
+  --pm-sheet-subtle: color-mix(in srgb, var(--background-primary, #1e1e1e) 96.5%, var(--text-normal, #ffffff) 3.5%);
+  --pm-pill-track: color-mix(in srgb, var(--background-primary, #1e1e1e) 83%, var(--text-normal, #ffffff) 17%);
+  --pm-pill-hover: color-mix(in srgb, var(--background-primary, #1e1e1e) 77%, var(--text-normal, #ffffff) 23%);
+  --pm-hover-row: var(--background-modifier-hover, rgba(255, 255, 255, 0.06));
+
+  --pm-border: color-mix(in srgb, var(--background-modifier-border, #363636) 85%, var(--text-normal, #ffffff) 15%);
+  --pm-border-subtle: color-mix(in srgb, var(--pm-border) 58%, transparent);
+  --pm-border-strong: color-mix(in srgb, var(--pm-border) 72%, var(--text-normal, #ffffff) 28%);
+
+  --pm-text-strong: var(--text-normal, #f1f5f9);
+  --pm-text-body: color-mix(in srgb, var(--text-normal, #e2e8f0) 90%, var(--text-muted, #94a3b8) 10%);
+  --pm-text-sub: var(--text-muted, #94a3b8);
+  --pm-text-dim: var(--text-faint, #64748b);
+
+  /* Obsidian Global Accent Color in Dark Mode */
+  --pm-accent: var(--interactive-accent, var(--color-accent, #6366f1));
+  --pm-accent-hover: var(
+    --interactive-accent-hover,
+    var(--color-accent-2, color-mix(in srgb, var(--pm-accent) 85%, #ffffff))
+  );
+  --pm-accent-on: var(--text-on-accent, #ffffff);
+  --pm-accent-bg: color-mix(in srgb, var(--pm-accent) 19%, var(--pm-card));
+  --pm-accent-lane: color-mix(in srgb, var(--pm-accent) 9%, var(--pm-sheet));
+  --pm-accent-border: color-mix(in srgb, var(--pm-accent) 44%, var(--pm-border));
+  --pm-accent-text: var(--color-accent-2, color-mix(in srgb, var(--pm-accent) 76%, #ffffff));
+  --pm-accent-glow: color-mix(in srgb, var(--pm-accent) 34%, transparent);
+
+  /* Obsidian Semantic Palette in Dark Mode */
+  --pm-blue: var(--color-blue, #3b82f6);
+  --pm-blue-hover: color-mix(in srgb, var(--pm-blue) 84%, #ffffff);
+  --pm-blue-bg: color-mix(in srgb, var(--pm-blue) 18%, var(--pm-card));
+  --pm-blue-border: color-mix(in srgb, var(--pm-blue) 40%, var(--pm-border));
+  --pm-blue-text: color-mix(in srgb, var(--pm-blue) 74%, #ffffff);
+
+  --pm-emerald: var(--color-green, #10b981);
+  --pm-emerald-bg: color-mix(in srgb, var(--pm-emerald) 18%, var(--pm-card));
+  --pm-emerald-lane: color-mix(in srgb, var(--pm-emerald) 9%, var(--pm-sheet));
+  --pm-emerald-border: color-mix(in srgb, var(--pm-emerald) 40%, var(--pm-border));
+  --pm-emerald-text: color-mix(in srgb, var(--pm-emerald) 74%, #ffffff);
+
+  --pm-violet: var(--color-purple, #8b5cf6);
+  --pm-violet-bg: color-mix(in srgb, var(--pm-violet) 18%, var(--pm-card));
+  --pm-violet-border: color-mix(in srgb, var(--pm-violet) 40%, var(--pm-border));
+  --pm-violet-text: color-mix(in srgb, var(--pm-violet) 74%, #ffffff);
+
+  --pm-amber: var(--color-orange, #f59e0b);
+  --pm-amber-bg: color-mix(in srgb, var(--pm-amber) 18%, var(--pm-card));
+  --pm-amber-border: color-mix(in srgb, var(--pm-amber) 40%, var(--pm-border));
+  --pm-amber-text: color-mix(in srgb, var(--pm-amber) 76%, #ffffff);
+
+  --pm-rose: var(--color-red, #f43f5e);
+  --pm-rose-bg: color-mix(in srgb, var(--pm-rose) 18%, var(--pm-card));
+  --pm-rose-border: color-mix(in srgb, var(--pm-rose) 40%, var(--pm-border));
+  --pm-rose-text: color-mix(in srgb, var(--pm-rose) 76%, #ffffff);
+
+  --pm-cyan: var(--color-cyan, #06b6d4);
+  --pm-cyan-bg: color-mix(in srgb, var(--pm-cyan) 18%, var(--pm-card));
+  --pm-cyan-border: color-mix(in srgb, var(--pm-cyan) 40%, var(--pm-border));
+  --pm-cyan-text: color-mix(in srgb, var(--pm-cyan) 76%, #ffffff);
+
+  --pm-slate: var(--text-muted, #94a3b8);
+  --pm-slate-bg: color-mix(in srgb, var(--pm-slate) 15%, var(--pm-card));
+  --pm-slate-border: color-mix(in srgb, var(--pm-slate) 28%, var(--pm-border));
+  --pm-slate-text: var(--pm-text-body);
+
+  --pm-heat-0: var(--pm-pill-track);
+  --pm-heat-1: color-mix(in srgb, var(--pm-accent) 28%, var(--pm-pill-track));
+  --pm-heat-2: color-mix(in srgb, var(--pm-accent) 52%, var(--pm-pill-track));
+  --pm-heat-3: color-mix(in srgb, var(--pm-accent) 76%, var(--pm-pill-track));
+  --pm-heat-4: var(--pm-accent);
+
+  --pm-dot-grid: color-mix(in srgb, var(--pm-border-strong) 55%, transparent);
+  --pm-shadow-card: 0 4px 14px rgba(0, 0, 0, 0.24), 0 1px 3px rgba(0, 0, 0, 0.16);
+  --pm-shadow-pill: 0 2px 6px rgba(0, 0, 0, 0.3);
+  --pm-shadow-float: 0 16px 40px rgba(0, 0, 0, 0.48);
+}
+
+/* Optional Explicit Surface Overrides (when user selects Force Light or Force Dark in Settings) */
+body.theme-dark .pm-theme-light {
+  color-scheme: light;
+  --background-primary: #ffffff;
+  --background-secondary: #f6f8fb;
+  --background-modifier-form-field: #ffffff;
+  --background-modifier-border: #e5e9f0;
+  --background-modifier-hover: #f1f5f9;
+  --text-normal: #0f172a;
+  --text-muted: #64748b;
+  --text-faint: #94a3b8;
+  --interactive-normal: #ffffff;
+  --interactive-hover: #f1f5f9;
+}
+
+body.theme-light .pm-theme-dark {
+  color-scheme: dark;
+  --background-primary: #181c24;
+  --background-secondary: #1f2430;
+  --background-modifier-form-field: #202634;
+  --background-modifier-border: #2c3547;
+  --background-modifier-hover: rgba(255, 255, 255, 0.06);
+  --text-normal: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-faint: #64748b;
+  --interactive-normal: #202634;
+  --interactive-hover: #293142;
+}
+
+.pm-view *,
+.pm-modal *,
+.pm-settings-container * {
+  box-sizing: border-box;
+}
+
+.view-content.pm-view,
+.pm-view {
+  container-type: inline-size;
+  container-name: pmview;
+  height: 100%;
+  overflow-y: auto;
+  padding: 18px 22px 28px;
+  color: var(--pm-text-body);
+  background-color: var(--pm-canvas) !important;
+  font-family: var(--font-interface);
+}
+
+.view-content.pm-sidebar-view,
+.pm-sidebar-view {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 13px 13px 16px;
+  background-color: var(--pm-sidebar-bg) !important;
+}
+
+.pm-muted {
+  color: var(--pm-text-sub);
+  font-size: 0.82rem;
+  line-height: 1.48;
+}
+
+.pm-text-faint {
+  color: var(--pm-text-dim);
+}
+
+.pm-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Bulletproof Reset against Obsidian's Global `button:not(.clickable-icon)`
+   -------------------------------------------------------------------------- */
+
+.pm-view button.pm-plain-btn,
+.pm-modal button.pm-plain-btn,
+.pm-hud-view button.pm-plain-btn,
+.pm-view button.pm-today-item-title,
+.pm-view button.pm-table-title-link,
+.pm-view button.pm-board-card-title,
+.pm-view button.pm-g-card-title {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0;
+  height: auto !important;
+  min-height: 0 !important;
+  text-align: left !important;
+  justify-content: flex-start !important;
+  color: var(--pm-text-strong);
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   6px Rounded-Square Checkboxes Powered by Obsidian Global Accent Color
+   -------------------------------------------------------------------------- */
+
+.pm-view input[type="checkbox"].pm-square-check,
+.pm-modal input[type="checkbox"].pm-square-check,
+.pm-hud-view input[type="checkbox"].pm-square-check,
+.pm-view input[type="checkbox"].pm-round-check {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 17px;
+  height: 17px;
+  margin: 1px 0 0;
+  padding: 0;
+  flex: 0 0 17px;
+  border-radius: 5px;
+  border: 1.6px solid var(--pm-border-strong);
+  background-color: var(--pm-card);
+  background-image: none !important;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 130ms ease, border-color 130ms ease;
+}
+
+.pm-view input[type="checkbox"].pm-square-check:not(:checked)::after,
+.pm-modal input[type="checkbox"].pm-square-check:not(:checked)::after,
+.pm-hud-view input[type="checkbox"].pm-square-check:not(:checked)::after,
+.pm-view input[type="checkbox"].pm-round-check:not(:checked)::after {
+  display: none !important;
+}
+
+.pm-view input[type="checkbox"].pm-square-check:hover:not(:checked),
+.pm-modal input[type="checkbox"].pm-square-check:hover:not(:checked),
+.pm-hud-view input[type="checkbox"].pm-square-check:hover:not(:checked),
+.pm-view input[type="checkbox"].pm-round-check:hover:not(:checked) {
+  border-color: var(--pm-accent);
+  background-color: var(--pm-accent-bg);
+}
+
+.pm-view input[type="checkbox"].pm-square-check:checked,
+.pm-modal input[type="checkbox"].pm-square-check:checked,
+.pm-hud-view input[type="checkbox"].pm-square-check:checked,
+.pm-view input[type="checkbox"].pm-round-check:checked {
+  background-color: var(--pm-accent) !important;
+  border-color: var(--pm-accent) !important;
+  background-image: none !important;
+}
+
+.pm-view input[type="checkbox"].pm-square-check:checked::after,
+.pm-modal input[type="checkbox"].pm-square-check:checked::after,
+.pm-hud-view input[type="checkbox"].pm-square-check:checked::after,
+.pm-view input[type="checkbox"].pm-round-check:checked::after,
+.pm-square-mark.is-done::after,
+.pm-circle-mark.is-done::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background-color: var(--pm-accent-on) !important;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.8 8.3L6.6 11.1L12.2 5' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.8 8.3L6.6 11.1L12.2 5' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-repeat: no-repeat !important;
+  -webkit-mask-position: center !important;
+  mask-position: center !important;
+  -webkit-mask-size: 12px 12px !important;
+  mask-size: 12px 12px !important;
+}
+
+.pm-square-mark,
+.pm-circle-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  border-radius: 5px;
+  border: 1.6px solid var(--pm-border-strong);
+  background: var(--pm-card);
+}
+
+.pm-square-mark.is-done,
+.pm-circle-mark.is-done {
+  border-color: var(--pm-accent);
+  background-color: var(--pm-accent);
+}
+
+/* --------------------------------------------------------------------------
+   Theme-Adaptive Buttons & Segmented Pill Controls
+   -------------------------------------------------------------------------- */
+
+.pm-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.pm-btn-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius-sm);
+  background: var(--pm-card);
+  overflow: hidden;
+}
+
+.pm-view .pm-btn-group button.pm-button {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.pm-btn-group .pm-button + .pm-button,
+.pm-btn-group .pm-gantt-zoom-label {
+  border-left: 1px solid var(--pm-border) !important;
+}
+
+.pm-view button.pm-button,
+.pm-modal button.pm-button,
+.pm-settings-container button.pm-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: auto;
+  min-height: 31px;
+  padding: 0 13px;
+  border: 1px solid var(--pm-border) !important;
+  border-radius: var(--pm-radius-sm) !important;
+  background: var(--pm-card) !important;
+  color: var(--pm-text-body) !important;
+  font-size: 0.82rem;
+  font-weight: 560;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--pm-shadow-pill) !important;
+  white-space: nowrap;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.pm-view button.pm-button:hover:not(:disabled),
+.pm-modal button.pm-button:hover:not(:disabled),
+.pm-settings-container button.pm-button:hover:not(:disabled) {
+  background: var(--pm-hover-row) !important;
+  border-color: var(--pm-border-strong) !important;
+  color: var(--pm-text-strong) !important;
+}
+
+.pm-view button.pm-button:disabled,
+.pm-modal button.pm-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pm-view button.pm-button-primary,
+.pm-modal button.pm-button-primary,
+.pm-settings-container button.pm-button-primary {
+  background: var(--pm-accent) !important;
+  border-color: var(--pm-accent) !important;
+  color: var(--pm-accent-on) !important;
+  font-weight: 600;
+  box-shadow: 0 2px 8px var(--pm-accent-glow) !important;
+}
+
+.pm-view button.pm-button-primary:hover:not(:disabled),
+.pm-modal button.pm-button-primary:hover:not(:disabled),
+.pm-settings-container button.pm-button-primary:hover:not(:disabled) {
+  background: var(--pm-accent-hover) !important;
+  border-color: var(--pm-accent-hover) !important;
+  color: var(--pm-accent-on) !important;
+}
+
+.pm-view button.pm-button-ghost,
+.pm-modal button.pm-button-ghost {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--pm-text-sub) !important;
+  box-shadow: none !important;
+}
+
+.pm-view button.pm-button-ghost:hover:not(:disabled),
+.pm-modal button.pm-button-ghost:hover:not(:disabled) {
+  background: var(--pm-pill-track) !important;
+  color: var(--pm-text-strong) !important;
+}
+
+.pm-view button.pm-button-danger,
+.pm-modal button.pm-button-danger {
+  background: var(--pm-rose-bg) !important;
+  border-color: var(--pm-rose-border) !important;
+  color: var(--pm-rose-text) !important;
+  box-shadow: none !important;
+}
+
+.pm-view button.pm-compact-button,
+.pm-modal button.pm-compact-button {
+  min-height: 28px;
+  padding: 0 11px;
+  font-size: 0.79rem;
+}
+
+.pm-view button.pm-xs-button,
+.pm-modal button.pm-xs-button {
+  min-height: 24px;
+  padding: 0 9px;
+  font-size: 0.75rem;
+  border-radius: var(--pm-radius-xs) !important;
+}
+
+.pm-view button.pm-filter-toggle.is-active {
+  color: var(--pm-accent-text) !important;
+  background: var(--pm-accent-bg) !important;
+  border-color: var(--pm-accent-border) !important;
+}
+
+.pm-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.pm-btn-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pm-view button.pm-icon-button,
+.pm-modal button.pm-icon-button,
+.pm-hud-view button.pm-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  min-height: 27px;
+  padding: 0 !important;
+  border-radius: var(--pm-radius-xs) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--pm-text-sub) !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  flex: 0 0 auto;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.pm-icon-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.pm-view button.pm-icon-button:hover,
+.pm-modal button.pm-icon-button:hover {
+  color: var(--pm-text-strong) !important;
+  background: var(--pm-pill-track) !important;
+}
+
+.pm-view button.pm-icon-button.is-active {
+  color: var(--pm-accent-text) !important;
+  background: var(--pm-accent-bg) !important;
+}
+
+/* Segmented Pill Switchers */
+.pm-segmented-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--pm-pill-track);
+  border: 1px solid var(--pm-border);
+}
+
+.pm-segmented-control.is-full {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+
+.pm-view button.pm-segmented-item,
+.pm-modal button.pm-segmented-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: auto;
+  min-height: 26px;
+  padding: 0 12px !important;
+  border-radius: 6.5px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--pm-text-sub) !important;
+  font-size: 0.8rem;
+  font-weight: 560;
+  cursor: pointer;
+  box-shadow: none !important;
+  white-space: nowrap;
+  transition: all 130ms ease;
+}
+
+.pm-view .pm-segmented-control.is-compact button.pm-segmented-item,
+.pm-modal .pm-segmented-control.is-compact button.pm-segmented-item {
+  min-height: 24px;
+  padding: 0 9px !important;
+  font-size: 0.76rem;
+}
+
+.pm-view button.pm-segmented-item:hover,
+.pm-modal button.pm-segmented-item:hover {
+  color: var(--pm-text-strong) !important;
+}
+
+.pm-view button.pm-segmented-item.is-active,
+.pm-modal button.pm-segmented-item.is-active {
+  background: var(--pm-card) !important;
+  color: var(--pm-text-strong) !important;
+  font-weight: 640;
+  box-shadow: var(--pm-shadow-pill) !important;
+}
+
+.pm-modal .pm-segmented-control.is-royal button.pm-segmented-item.is-active {
+  background: var(--pm-accent) !important;
+  color: var(--pm-accent-on) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Theme-Adaptive Multi-Color Category Pills, Status Badges & Progress Bars
+   -------------------------------------------------------------------------- */
+
+.pm-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--pm-status-todo);
+}
+
+.pm-status-dot.is-todo { background: var(--pm-status-todo); }
+.pm-status-dot.is-doing { background: var(--pm-accent); }
+.pm-status-dot.is-blocked { background: var(--pm-amber); }
+.pm-status-dot.is-done { background: var(--pm-emerald); }
+
+.pm-pastel-pill,
+.pm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.pm-pastel-pill.is-accent,
+.pm-badge-status-doing {
+  color: var(--pm-accent-text);
+  background: var(--pm-accent-bg);
+  border-color: var(--pm-accent-border);
+}
+
+.pm-pastel-pill.is-blue,
+.pm-badge-project-completed {
+  color: var(--pm-blue-text);
+  background: var(--pm-blue-bg);
+  border-color: var(--pm-blue-border);
+}
+
+.pm-pastel-pill.is-emerald,
+.pm-badge-status-done,
+.pm-badge-project-active {
+  color: var(--pm-emerald-text);
+  background: var(--pm-emerald-bg);
+  border-color: var(--pm-emerald-border);
+}
+
+.pm-pastel-pill.is-violet,
+.pm-badge-container {
+  color: var(--pm-violet-text);
+  background: var(--pm-violet-bg);
+  border-color: var(--pm-violet-border);
+}
+
+.pm-pastel-pill.is-amber,
+.pm-badge-status-blocked,
+.pm-badge-priority-medium,
+.pm-badge-project-paused {
+  color: var(--pm-amber-text);
+  background: var(--pm-amber-bg);
+  border-color: var(--pm-amber-border);
+}
+
+.pm-pastel-pill.is-rose,
+.pm-badge-priority-urgent,
+.pm-badge-priority-high {
+  color: var(--pm-rose-text);
+  background: var(--pm-rose-bg);
+  border-color: var(--pm-rose-border);
+}
+
+.pm-pastel-pill.is-cyan {
+  color: var(--pm-cyan-text);
+  background: var(--pm-cyan-bg);
+  border-color: var(--pm-cyan-border);
+}
+
+.pm-pastel-pill.is-slate,
+.pm-badge-status-todo,
+.pm-badge-priority-low,
+.pm-badge-muted,
+.pm-badge-repeat,
+.pm-badge-project-archived {
+  color: var(--pm-slate-text);
+  background: var(--pm-slate-bg);
+  border-color: var(--pm-slate-border);
+}
+
+.pm-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pm-view button.pm-chip,
+.pm-modal button.pm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 196px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 9px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--pm-border) !important;
+  background: var(--pm-sheet-subtle) !important;
+  color: var(--pm-text-sub) !important;
+  font-size: 0.74rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+.pm-view button.pm-chip:hover {
+  color: var(--pm-text-strong) !important;
+  background: var(--pm-pill-track) !important;
+}
+
+.pm-view button.pm-chip.is-active {
+  color: var(--pm-accent-text) !important;
+  border-color: var(--pm-accent-border) !important;
+  background: var(--pm-accent-bg) !important;
+  font-weight: 600;
+}
+
+/* Global Accent Progress Tracks */
+.pm-progress-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--pm-pill-track);
+}
+
+.pm-progress-track.is-xs { height: 5px; }
+.pm-progress-track.is-sm { height: 6px; }
+.pm-progress-track.is-md { height: 8px; }
+
+.pm-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pm-accent);
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pm-progress-fill.is-done { background: var(--pm-emerald); }
+.pm-progress-fill.is-blocked { background: var(--pm-amber); }
+.pm-progress-fill.is-todo { background: var(--pm-status-todo); }
+
+/* Signature Top-Stripe Cards */
+.pm-top-stripe-accent { border-top: 3.5px solid var(--pm-accent) !important; }
+.pm-top-stripe-blue { border-top: 3.5px solid var(--pm-blue) !important; }
+.pm-top-stripe-emerald { border-top: 3.5px solid var(--pm-emerald) !important; }
+.pm-top-stripe-violet { border-top: 3.5px solid var(--pm-violet) !important; }
+.pm-top-stripe-amber { border-top: 3.5px solid var(--pm-amber) !important; }
+
+.pm-empty-card,
+.pm-empty-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 130px;
+  padding: 22px 18px;
+  border: 1px dashed var(--pm-border-strong);
+  border-radius: var(--pm-radius-md);
+  background: var(--pm-sheet);
+  color: var(--pm-text-sub);
+  font-size: 0.83rem;
+  text-align: center;
+}
+
+/* Unified Slim Top Bar */
+.pm-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--pm-border);
+  flex-wrap: wrap;
+}
+
+.pm-topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pm-topbar-title .pm-btn-icon {
+  color: var(--pm-accent);
+}
+
+.pm-topbar-title h1 {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 720;
+  color: var(--pm-text-strong);
+}
+
+.pm-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

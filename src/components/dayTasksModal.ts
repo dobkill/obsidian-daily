@@ -1,9 +1,11 @@
 import { App, Modal } from "obsidian";
-import { Project, TaskOccurrence } from "../types";
+import { Project, TaskOccurrence, UiThemeMode } from "../types";
+import { applyPmThemeMode } from "../utils/themeMode";
 import { recurrenceLabel as formatRecurrenceLabel } from "../domain/taskRules";
 
 type DayTasksModalOptions = {
   date: string;
+  uiThemeMode?: UiThemeMode;
   tasks: TaskOccurrence[];
   getProject: (projectId?: string) => Project | undefined;
 };
@@ -20,6 +22,7 @@ export class DayTasksModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("pm-modal");
+    applyPmThemeMode(contentEl, { uiThemeMode: this.options.uiThemeMode ?? "obsidian" });
     contentEl.createEl("h2", { text: this.options.date });
     contentEl.createEl("div", { cls: "pm-muted", text: `相关任务 ${this.options.tasks.length} 条` });
 

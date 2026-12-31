@@ -1,0 +1,574 @@
+/* ==========================================================================
+   Proposal G: Sidebars — Morning/Afternoon/Evening Flattened Today List
+   & Unified Daylight Paper Quick Record
+   ========================================================================== */
+
+.pm-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.pm-sidebar-title-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.pm-sidebar-title-group h2 {
+  margin: 0;
+  color: var(--pm-text-strong);
+  font-size: 1.02rem;
+  font-weight: 730;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pm-kbd-hint,
+.pm-date-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--pm-pill-track);
+  border: 1px solid var(--pm-border);
+  color: var(--pm-text-sub);
+  font-size: 0.71rem;
+  font-weight: 580;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Today Tasks Sidebar — Mint Summary Ring + Time-of-Day Crisp Rows
+   -------------------------------------------------------------------------- */
+
+.pm-today-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--pm-radius-md);
+  background: var(--pm-sheet);
+  border: 1px solid var(--pm-border);
+  border-top: 3px solid var(--pm-accent);
+  box-shadow: var(--pm-shadow-card);
+}
+
+.pm-today-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.pm-progress-ring {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pm-progress-ring-svg {
+  width: 42px;
+  height: 42px;
+  transform: rotate(-90deg);
+}
+
+.pm-progress-ring-track {
+  fill: none;
+  stroke: var(--pm-pill-track);
+  stroke-width: 3.8;
+}
+
+.pm-progress-ring-arc {
+  fill: none;
+  stroke: var(--pm-accent);
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 260ms ease;
+}
+
+.pm-progress-ring-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pm-accent-text);
+  font-size: 0.69rem;
+  font-weight: 720;
+}
+
+.pm-today-summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pm-today-summary-title {
+  font-size: 0.74rem;
+  color: var(--pm-text-sub);
+}
+
+.pm-today-summary-ratio {
+  font-size: 0.92rem;
+  font-weight: 730;
+  color: var(--pm-text-strong);
+}
+
+.pm-today-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.pm-today-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pm-today-group + .pm-today-group {
+  padding-top: 10px;
+  border-top: 1px solid var(--pm-border-subtle);
+}
+
+.pm-today-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 3px 4px;
+}
+
+.pm-today-group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pm-today-group-title h3 {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--pm-text-strong);
+}
+
+.pm-today-empty-row {
+  padding: 6px 4px;
+  color: var(--pm-text-dim);
+  font-size: 0.78rem;
+}
+
+.pm-today-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pm-today-item {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--pm-radius-sm);
+}
+
+.pm-today-item-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 7px;
+  border-radius: var(--pm-radius-sm);
+  border: 1px solid transparent;
+  transition: background-color 110ms ease, border-color 110ms ease;
+}
+
+.pm-today-item-row:hover {
+  background: var(--pm-hover-row);
+}
+
+.pm-today-item-row.is-current {
+  background: var(--pm-accent-bg);
+  border-color: var(--pm-accent);
+}
+
+.pm-view button.pm-today-item-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.84rem;
+  font-weight: 560;
+  line-height: 1.38;
+  color: var(--pm-text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-view button.pm-today-item-title:hover {
+  color: var(--pm-accent-text);
+}
+
+.pm-view button.pm-today-item-title.is-complete {
+  color: var(--pm-text-sub);
+  text-decoration: line-through;
+}
+
+.pm-today-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  font-size: 0.74rem;
+  color: var(--pm-text-sub);
+}
+
+.pm-today-item-more {
+  width: 21px !important;
+  height: 21px !important;
+  min-height: 21px !important;
+  opacity: 0;
+}
+
+.pm-today-item-row:hover .pm-today-item-more,
+.pm-today-item-row:focus-within .pm-today-item-more {
+  opacity: 1;
+}
+
+.pm-today-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 14px;
+  padding-left: 11px;
+  border-left: 1.5px solid var(--pm-border);
+  margin-bottom: 3px;
+}
+
+.pm-today-hidden-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--pm-radius-sm);
+  background: var(--pm-sheet-subtle);
+  border: 1px solid var(--pm-border);
+  font-size: 0.77rem;
+}
+
+/* --------------------------------------------------------------------------
+   Quick Record Sidebar — Unified Crisp Daylight Composer Card
+   -------------------------------------------------------------------------- */
+
+.pm-dialog-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--pm-pill-track);
+  border: 1px solid var(--pm-border);
+}
+
+.pm-view button.pm-dialog-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 5px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: var(--pm-text-sub) !important;
+  font-size: 0.77rem;
+  font-weight: 560;
+  cursor: pointer;
+  box-shadow: none !important;
+  min-width: 0;
+}
+
+.pm-view button.pm-dialog-mode-btn:hover {
+  color: var(--pm-text-strong) !important;
+}
+
+.pm-view button.pm-dialog-mode-btn.is-active {
+  background: var(--pm-card) !important;
+  color: var(--pm-accent-text) !important;
+  font-weight: 660;
+  box-shadow: var(--pm-shadow-pill) !important;
+}
+
+.pm-dialog-mode-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-composer {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 280px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius-md);
+  background: var(--pm-sheet);
+  box-shadow: var(--pm-shadow-card);
+  overflow: hidden;
+}
+
+.pm-composer:focus-within {
+  border-color: var(--pm-accent);
+  box-shadow: 0 0 0 2px var(--pm-accent-bg), var(--pm-shadow-card);
+}
+
+.pm-composer-sheet-head {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+  border-bottom: 1px solid var(--pm-border-subtle);
+  background: var(--pm-sheet-subtle);
+}
+
+.pm-target-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pm-view button.pm-target-pill,
+.pm-target-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px !important;
+  border-radius: 7px !important;
+  border: 1px solid var(--pm-border) !important;
+  background: var(--pm-card) !important;
+  color: var(--pm-text-body) !important;
+  font-size: 0.76rem;
+  font-weight: 560;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+.pm-target-pill.is-static {
+  cursor: default;
+}
+
+.pm-target-pill-icon {
+  display: inline-flex;
+  color: var(--pm-accent);
+  flex: 0 0 auto;
+}
+
+.pm-target-pill-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.pm-target-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-composer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pm-view button.pm-composer-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  min-height: 25px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--pm-text-sub) !important;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+.pm-view button.pm-composer-tool-btn:hover {
+  color: var(--pm-text-strong) !important;
+  background: var(--pm-pill-track) !important;
+}
+
+.pm-composer-tool-icon svg {
+  width: 13.5px;
+  height: 13.5px;
+}
+
+.pm-view button.pm-composer-snippet-btn {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--pm-border) !important;
+  background: var(--pm-card) !important;
+  color: var(--pm-text-body) !important;
+  font-size: 0.72rem;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+.pm-view button.pm-composer-snippet-btn:hover {
+  border-color: var(--pm-accent-border) !important;
+  background: var(--pm-accent-bg) !important;
+  color: var(--pm-accent-text) !important;
+}
+
+.pm-syntax-drawer {
+  border-radius: 7px;
+  background: var(--pm-sheet);
+  border: 1px solid var(--pm-border);
+  font-size: 0.74rem;
+}
+
+.pm-syntax-drawer-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  color: var(--pm-text-sub);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+
+.pm-syntax-drawer-summary::-webkit-details-marker {
+  display: none;
+}
+
+.pm-syntax-drawer-list {
+  margin: 0;
+  padding: 6px 12px 9px 24px;
+  border-top: 1px solid var(--pm-border-subtle);
+  color: var(--pm-text-sub);
+  line-height: 1.48;
+}
+
+.pm-composer-input,
+.pm-composer textarea.pm-composer-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 162px;
+  padding: 12px 13px;
+  border: 0 !important;
+  border-radius: 0;
+  background: var(--pm-sheet) !important;
+  color: var(--pm-text-strong) !important;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  resize: none;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.pm-composer-input::placeholder {
+  color: var(--pm-text-dim);
+}
+
+/* Global Accent Live Recognition Bar */
+.pm-composer-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 145px;
+  overflow-y: auto;
+  margin: 0 10px 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: var(--pm-accent-bg);
+  border: 1px solid var(--pm-accent-border);
+  font-size: 0.75rem;
+}
+
+.pm-preview-summary-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: var(--pm-accent-text);
+  font-weight: 620;
+}
+
+.pm-preview-compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pm-preview-compact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--pm-card);
+  border: 1px solid var(--pm-border-subtle);
+}
+
+.pm-preview-compact-title {
+  color: var(--pm-text-strong);
+  font-weight: 560;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-preview-compact-meta {
+  color: var(--pm-text-sub);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.pm-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-top: 1px solid var(--pm-border-subtle);
+  background: var(--pm-sheet-subtle);
+}
+
+.pm-composer-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--pm-text-dim);
+  font-size: 0.74rem;
+}
+
+.pm-composer-count {
+  color: var(--pm-text-sub);
+}
+
+.pm-composer-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

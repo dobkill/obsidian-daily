@@ -3,17 +3,18 @@ import { EntitySuggestModal } from "../components/entitySuggestModal";
 import type ProjectManagementPlugin from "../main";
 import { AppendHeaderConfig, DialogTarget, Task } from "../types";
 import { formatDateTimePattern, now, toDateKey } from "../utils/date";
+import { applyPmThemeMode } from "../utils/themeMode";
 import { BaseProjectView } from "./base";
-import { recurrenceLabel } from "../domain/taskRules";
+import { formatTaskRecurrenceSummary, statusLabel } from "../domain/taskRules";
 
 export const DIALOG_VIEW_TYPE = "project-management-dialog-view";
 
 type MindmapInsertMode = "inside" | "child";
 
-type QuickTargetCard = {
+type QuickTargetOption = {
   value: DialogTarget;
   label: string;
-  desc: string;
+  submitLabel: string;
   icon: string;
 };
 
@@ -39,10 +40,18 @@ type RecentMindmapTarget = {
   commentId: string | null;
 };
 
+const TARGET_OPTIONS: QuickTargetOption[] = [
+  { value: "daily-note", label: "写日记", submitLabel: "写入日记", icon: "book-open-check" },
+  { value: "task-note", label: "追加笔记", submitLabel: "追加内容", icon: "file-pen-line" },
+  { value: "quick-task", label: "创建任务", submitLabel: "执行导入", icon: "list-plus" },
+  { value: "mindmap", label: "补充导图", submitLabel: "保存导图", icon: "git-branch-plus" }
+];
+
 export class QuickDialogView extends BaseProjectView {
   private static recentMindmapTargets: RecentMindmapTarget[] = [];
 
-  private target: DialogTarget = "daily-note";
+  private target: DialogTarget;
+  private lastSyncedDefaultTarget: DialogTarget;
   private selectedMindmapProjectId = "";
   private selectedTaskId = "";
   private selectedCommentId = "";
@@ -52,7 +61,9 @@ export class QuickDialogView extends BaseProjectView {
 
   constructor(leaf: WorkspaceLeaf, plugin: ProjectManagementPlugin) {
     super(leaf, plugin);
-    this.target = plugin.settings.defaultDialogTarget;
+    const initialDefault = plugin.settings.defaultDialogTarget || "daily-note";
+    this.target = initialDefault;
+    this.lastSyncedDefaultTarget = initialDefault;
   }
 
   getViewType(): string {
@@ -60,7 +71,7 @@ export class QuickDialogView extends BaseProjectView {
   }
 
   getDisplayText(): string {
-    return this.plugin.settings.dialogTabName;
+    return this.config.dialogTabName || "快速记录";
   }
 
   getIcon(): string {
@@ -70,13 +81,24 @@ export class QuickDialogView extends BaseProjectView {
   async render(): Promise<void> {
     const container = this.containerEl.children[1] as HTMLElement;
     container.empty();
-    container.addClass("pm-view", "pm-dialog-view");
+    container.addClass("pm-view", "pm-sidebar-view", "pm-dialog-view");
 
+    const cfg = this.config;
+    applyPmThemeMode(container, cfg);
+    if (cfg.defaultDialogTarget !== this.lastSyncedDefaultTarget) {
+      this.lastSyncedDefaultTarget = cfg.defaultDialogTarget;
+      if (!this.draftContent.trim()) {
+        this.target = cfg.defaultDialogTarget;
+      }
+    }
+
+    const recentLimit = Math.max(1, Math.min(30, cfg.taskNoteRecentLimit || 8));
     const tasks = sortTasksForMindmapSelection(this.plugin.store.getAllTasks(), (task) => this.projectNameForTask(task));
     const allNoteFiles = this.getAllMarkdownFiles();
-    const recentNoteFiles = this.getRecentNoteFiles(allNoteFiles);
+    const recentNoteFiles = this.getRecentNoteFiles(allNoteFiles, recentLimit);
     const mindmapProjects = buildMindmapProjectOptions(tasks, (task) => this.projectNameForTask(task));
     this.ensureDialogSelections(tasks, allNoteFiles, recentNoteFiles, mindmapProjects);
+
     const projectTasks = this.selectedMindmapProjectId
       ? tasks.filter((task) => mindmapProjectKey(task) === this.selectedMindmapProjectId)
       : [];
@@ -84,78 +106,118 @@ export class QuickDialogView extends BaseProjectView {
     const selectedNode = this.ensureMindmapNodeSelection(projectNodeOptions);
     const recentNodeOptions = this.resolveRecentMindmapTargets(buildMindmapAnchorOptions(tasks));
 
-    const header = container.createDiv({ cls: "pm-page-header" });
-    const title = header.createDiv();
-    title.createEl("h2", { text: "快速记录" });
-    title.createDiv({ cls: "pm-muted", text: "快速记录、写日记、追加任意笔记，或给思维导图补充评语。" });
+    // 1. Compact Editorial Sidebar Header
+    const header = container.createDiv({ cls: "pm-sidebar-header" });
+    const titleGroup = header.createDiv({ cls: "pm-sidebar-title-group" });
+    titleGroup.createEl("h2", { text: cfg.dialogTabName || "快速记录" });
+    header.createSpan({ cls: "pm-kbd-hint", text: "Ctrl + Enter" });
 
-    const targetCards = container.createDiv({ cls: "pm-dialog-tabs pm-segmented-control" });
-    getTargetCards().forEach((item) => {
-      const card = targetCards.createEl("button", {
-        cls: `pm-dialog-tab pm-segmented-item ${this.target === item.value ? "is-active" : ""}`
+    // 2. Warm 4-Mode Segmented Pill Switcher
+    const modeBar = container.createDiv({ cls: "pm-dialog-modes" });
+    TARGET_OPTIONS.forEach((item) => {
+      const btn = modeBar.createEl("button", {
+        cls: `pm-dialog-mode-btn ${this.target === item.value ? "is-active" : ""}`,
+        attr: { type: "button" }
       });
-      card.dataset.target = item.value;
-      const icon = card.createSpan({ cls: "pm-dialog-tab-icon" });
-      setIcon(icon, item.icon);
-      card.createSpan({ cls: "pm-dialog-tab-title", text: item.label });
-      card.addEventListener("click", () => {
+      btn.dataset.target = item.value;
+      btn.createSpan({ cls: "pm-dialog-mode-label", text: item.label });
+      btn.addEventListener("click", () => {
+        if (this.target === item.value) {
+          return;
+        }
         this.target = item.value;
-        this.render();
+        void this.render();
       });
     });
 
+    // 3. Single Unified White Paper Writing Sheet (Context Pills + Toolbar + Textarea + Live Bar + Footer)
+    const composer = container.createDiv({ cls: "pm-composer" });
+    const sheetHead = composer.createDiv({ cls: "pm-composer-sheet-head" });
+
+    let textarea!: HTMLTextAreaElement;
+    let refreshLivePreview = (): void => undefined;
+
+    const updateCount = (): void => {
+      this.draftContent = textarea.value;
+      const countEl = composer.querySelector(".pm-composer-count");
+      if (countEl instanceof HTMLElement) {
+        countEl.setText(`${this.draftContent.length} 字`);
+      }
+      refreshLivePreview();
+    };
+
     if (this.target === "daily-note") {
-      this.renderPathCard(container, {
-        icon: "calendar-days",
-        title: "写入位置",
-        path: this.resolveDailyNotePath(),
-        muted: this.plugin.settings.dailyNoteMode === "single-file" ? "单文件模式" : "按日生成 Markdown 文件"
+      this.renderDailyNoteTarget(sheetHead);
+    } else if (this.target === "task-note") {
+      this.renderTaskNoteControls(sheetHead, allNoteFiles, recentNoteFiles, recentLimit);
+    } else if (this.target === "mindmap") {
+      this.renderMindmapControls(sheetHead, mindmapProjects, projectNodeOptions, recentNodeOptions, selectedNode);
+    }
+
+    const toolbar = sheetHead.createDiv({ cls: "pm-composer-toolbar" });
+    if (this.target === "quick-task") {
+      buildQuickTaskShortcuts().forEach((item) => {
+        const chip = toolbar.createEl("button", {
+          text: item.label,
+          cls: "pm-composer-snippet-btn",
+          attr: { type: "button", title: item.hint }
+        });
+        chip.addEventListener("click", () => {
+          insertQuickTaskSnippet(textarea, item.snippet);
+          updateCount();
+        });
+      });
+      this.renderQuickTaskSyntaxDrawer(sheetHead);
+    } else {
+      const toolActions: Array<{ label: string; title: string; icon: string; action: ToolbarAction }> = [
+        { label: "B", title: "加粗", icon: "bold", action: "bold" },
+        { label: "I", title: "斜体", icon: "italic", action: "italic" },
+        { label: "H", title: "二级标题", icon: "heading-2", action: "heading" },
+        { label: "列表", title: "无序列表", icon: "list", action: "list" },
+        { label: "待办", title: "待办复选框", icon: "square-check", action: "todo" },
+        { label: "引用", title: "引用块", icon: "quote", action: "quote" },
+        { label: "代码", title: "行内/代码块", icon: "code", action: "code" }
+      ];
+      toolActions.forEach((item) => {
+        const btn = toolbar.createEl("button", {
+          cls: "pm-composer-tool-btn",
+          attr: { type: "button", title: item.title, "aria-label": item.title }
+        });
+        const iconEl = btn.createSpan({ cls: "pm-composer-tool-icon" });
+        setIcon(iconEl, item.icon);
+        btn.addEventListener("click", () => {
+          applyEditorFormat(textarea, item.action);
+          updateCount();
+        });
       });
     }
 
-    if (this.target === "task-note") {
-      this.renderTaskNoteControls(container, allNoteFiles, recentNoteFiles);
-    }
-
-    if (this.target === "mindmap") {
-      this.renderMindmapControls(container, mindmapProjects, projectNodeOptions, recentNodeOptions, selectedNode);
-    }
-
-    if (this.target === "quick-task") {
-      const importHint = container.createDiv({ cls: "pm-input-card" });
-      const hintHeader = importHint.createDiv({ cls: "pm-input-card-header" });
-      hintHeader.createEl("strong", { text: "创建任务格式" });
-      hintHeader.createDiv({ cls: "pm-muted", text: "数据迁移 JSON、今日完成极简 Markdown、新任务计划复杂 Markdown 会自动分流。" });
-      [
-        "支持粘贴“导出全部记录”的数据迁移 JSON；提交后会恢复项目、项目页、任务视图状态和导图关系。",
-        "新任务计划使用 + 任务：或 + 组合：开头，必须写完整日期和时间段。",
-        "今日完成只使用极简 - [x] 标题；找不到今日已有任务会报错，不会创建新任务。",
-        "组合计划可在下方缩进写 + 子任务：，子任务会作为独立普通任务挂入组合任务。",
-        "任务行下缩进 > 描述 可写入任务描述，多行描述会按换行合并。",
-        "支持每日、每周、每月此时：repeat:daily / weekly / monthly；单次任务使用 count:1。",
-        "计划文本支持 board、gantt、deps、mindmap 视图状态；完成记录请使用数据迁移 JSON。"
-      ].forEach((item) => importHint.createDiv({ cls: "pm-settings-note-item", text: item }));
-    }
-
-    const editorCard = container.createDiv({ cls: "pm-editor-card" });
-    const editorHeader = editorCard.createDiv({ cls: "pm-editor-header" });
-    const editorCopy = editorHeader.createDiv();
-    editorCopy.createEl("h3", { text: "内容编辑" });
-    editorCopy.createDiv({ cls: "pm-muted", text: editorHint(this.target, this.mindmapInsertMode) });
-
-    const textarea = editorCard.createEl("textarea", {
-      cls: "pm-dialog-input",
+    textarea = composer.createEl("textarea", {
+      cls: "pm-composer-input",
       placeholder: this.placeholderForTarget()
     });
     textarea.value = this.draftContent;
-    const updateEditorCount = (): void => {
-      this.draftContent = textarea.value;
-      const counter = editorCard.querySelector(".pm-editor-count");
-      if (counter instanceof HTMLElement) {
-        counter.setText(`字数：${this.draftContent.length}`);
-      }
-    };
-    textarea.addEventListener("input", updateEditorCount);
+
+    if (this.target === "quick-task") {
+      const previewContainer = composer.createDiv({ cls: "pm-composer-preview is-hidden" });
+      refreshLivePreview = () => this.updateQuickTaskPreview(previewContainer, textarea.value);
+    }
+
+    const currentTargetMeta = TARGET_OPTIONS.find((item) => item.value === this.target) ?? TARGET_OPTIONS[0];
+    const footer = composer.createDiv({ cls: "pm-composer-footer" });
+    const statusLeft = footer.createDiv({ cls: "pm-composer-meta" });
+    statusLeft.createSpan({ cls: "pm-composer-count pm-tabular", text: `${this.draftContent.length} 字` });
+    statusLeft.createSpan({ cls: "pm-composer-hint", text: this.footerHintForTarget() });
+
+    const submitButton = footer.createEl("button", {
+      cls: "pm-button pm-button-primary pm-composer-submit",
+      attr: { type: "button", "aria-keyshortcuts": "Ctrl+Enter Meta+Enter" }
+    });
+    const submitIcon = submitButton.createSpan({ cls: "pm-btn-icon" });
+    setIcon(submitIcon, "send");
+    submitButton.createSpan({ text: currentTargetMeta.submitLabel });
+
+    textarea.addEventListener("input", updateCount);
     textarea.addEventListener("keydown", (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         event.preventDefault();
@@ -163,103 +225,107 @@ export class QuickDialogView extends BaseProjectView {
       }
     });
 
-    const toolbar = editorCard.createDiv({ cls: "pm-editor-toolbar" });
-    if (this.target === "quick-task") {
-      toolbar.addClass("is-task-toolbar");
-      buildQuickTaskShortcuts().forEach((item) => {
-        const button = toolbar.createEl("button", { text: item.label, cls: "pm-button pm-button-secondary pm-editor-tool" });
-        button.title = item.hint;
-        button.addEventListener("click", () => {
-          insertQuickTaskSnippet(textarea, item.snippet);
-          updateEditorCount();
-        });
-      });
-    } else {
-      const toolActions: Array<{ label: string; action: ToolbarAction }> = [
-        { label: "B", action: "bold" },
-        { label: "I", action: "italic" },
-        { label: "H", action: "heading" },
-        { label: "列表", action: "list" },
-        { label: "引用", action: "quote" },
-        { label: "代码", action: "code" }
-      ];
-      toolActions.forEach((item) => {
-        const button = toolbar.createEl("button", { text: item.label, cls: "pm-button pm-button-ghost pm-editor-tool" });
-        button.addEventListener("click", () => {
-          applyEditorFormat(textarea, item.action);
-          updateEditorCount();
-        });
-      });
-    }
-
-    if (this.target === "quick-task") {
-      this.renderQuickTaskPreview(editorCard, textarea);
-    }
-
-    const footer = editorCard.createDiv({ cls: "pm-editor-footer" });
-    footer.createDiv({ cls: "pm-editor-count pm-muted", text: `字数：${this.draftContent.length}` });
-    const submitButton = footer.createEl("button", { text: "提交内容", cls: "pm-button pm-button-primary" });
-    submitButton.setAttribute("aria-keyshortcuts", "Ctrl+Enter Meta+Enter");
     submitButton.addEventListener("click", async () => {
       try {
         await this.submit(this.draftContent, tasks);
         this.draftContent = "";
         textarea.value = "";
-        footer.querySelector(".pm-editor-count")?.setText("字数：0");
+        updateCount();
         new Notice("已保存");
       } catch (error) {
         new Notice(error instanceof Error ? error.message : "保存失败");
       }
     });
+
+    refreshLivePreview();
   }
 
-  private renderTaskNoteControls(container: HTMLElement, allFiles: TFile[], recentFiles: TFile[]): void {
-    const pathCard = this.renderPathCard(container, {
-      icon: "file-text",
-      title: "目标文件",
-      path: this.selectedNotePath || "请选择 Markdown 文件",
-      muted: "支持全库按文件名相似度检索，并保留最近 10 个操作文件快捷追加。"
+  private renderDailyNoteTarget(container: HTMLElement): void {
+    const dailyPath = this.resolveDailyNotePath();
+    const row = container.createDiv({ cls: "pm-target-pill-row" });
+    const pill = row.createDiv({ cls: "pm-target-pill is-static" });
+    const icon = pill.createSpan({ cls: "pm-target-pill-icon" });
+    setIcon(icon, "calendar-days");
+    pill.createSpan({ cls: "pm-target-pill-text", text: dailyPath, attr: { title: dailyPath } });
+    row.createSpan({
+      cls: "pm-badge pm-badge-muted",
+      text: this.config.dailyNoteMode === "single-file" ? "单文件汇总" : "按日生成"
     });
-    pathCard.querySelector(".pm-path-value")?.setAttribute("title", this.selectedNotePath || "请选择 Markdown 文件");
-    const actions = pathCard.createDiv({ cls: "pm-path-actions" });
-    const pickerButton = actions.createEl("button", { cls: "pm-button pm-button-secondary pm-path-button" });
-    setIcon(pickerButton, "folder-open");
-    pickerButton.title = "选择文件";
-    pickerButton.addEventListener("click", () => {
+
+    const existing = this.app.vault.getAbstractFileByPath(dailyPath);
+    if (existing instanceof TFile) {
+      const openBtn = row.createEl("button", {
+        cls: "pm-icon-button",
+        attr: { type: "button", title: "在主编辑区打开该日记", "aria-label": "打开笔记" }
+      });
+      setIcon(openBtn, "external-link");
+      openBtn.addEventListener("click", () => {
+        void this.app.workspace.getLeaf(false).openFile(existing);
+      });
+    }
+  }
+
+  private renderTaskNoteControls(
+    container: HTMLElement,
+    allFiles: TFile[],
+    recentFiles: TFile[],
+    recentLimit: number
+  ): void {
+    const row = container.createDiv({ cls: "pm-target-pill-row" });
+    const openPicker = (): void => {
       new EntitySuggestModal<TFile>(this.app, {
         items: allFiles,
-        placeholder: "按文件名搜索整个 Vault",
+        placeholder: "搜索 Vault 内 Markdown 笔记…",
         emptyStateText: "没有可选的 Markdown 文件",
         getItemText: (file) => file.basename,
         getItemNote: (file) => file.path,
         onChoose: (file) => {
           this.selectedNotePath = file.path;
-          this.render();
+          void this.render();
         }
       }).open();
-    });
+    };
 
-    const recentCard = container.createDiv({ cls: "pm-input-card" });
-    const recentHeader = recentCard.createDiv({ cls: "pm-input-card-header" });
-    recentHeader.createEl("strong", { text: "最近 10 个操作文件" });
-    recentHeader.createDiv({ cls: "pm-muted", text: "点击即可切换为当前追加目标。" });
-    const recentList = recentCard.createDiv({ cls: "pm-anchor-chip-list pm-anchor-shortcut-list" });
-    if (recentFiles.length === 0) {
-      recentList.createDiv({ cls: "pm-muted", text: "还没有最近操作记录，首次追加后会出现在这里。" });
-      return;
-    }
-    recentFiles.slice(0, 10).forEach((file) => {
-      const chip = recentList.createEl("button", {
-        cls: `pm-anchor-chip pm-anchor-shortcut ${file.path === this.selectedNotePath ? "is-active" : ""}`
-      });
-      chip.title = file.path;
-      chip.createSpan({ cls: "pm-anchor-shortcut-task", text: file.basename });
-      chip.createSpan({ cls: "pm-anchor-shortcut-label", text: file.path });
-      chip.addEventListener("click", () => {
-        this.selectedNotePath = file.path;
-        this.render();
-      });
+    const pickerPill = row.createEl("button", {
+      cls: "pm-target-pill",
+      attr: { type: "button", title: this.selectedNotePath || "选择 Markdown 文件" }
     });
+    const icon = pickerPill.createSpan({ cls: "pm-target-pill-icon" });
+    setIcon(icon, "file-text");
+    pickerPill.createSpan({
+      cls: "pm-target-pill-text",
+      text: this.selectedNotePath ? `笔记：${this.selectedNotePath}` : "选择目标 Markdown 文件…"
+    });
+    const chevron = pickerPill.createSpan({ cls: "pm-target-pill-icon" });
+    setIcon(chevron, "chevron-down");
+    pickerPill.addEventListener("click", openPicker);
+
+    const currentFile = this.selectedNotePath ? this.app.vault.getAbstractFileByPath(this.selectedNotePath) : null;
+    if (currentFile instanceof TFile) {
+      const openBtn = row.createEl("button", {
+        cls: "pm-icon-button",
+        attr: { type: "button", title: "打开当前目标文件", "aria-label": "打开目标文件" }
+      });
+      setIcon(openBtn, "external-link");
+      openBtn.addEventListener("click", () => {
+        void this.app.workspace.getLeaf(false).openFile(currentFile);
+      });
+    }
+
+    if (recentFiles.length > 0) {
+      const chips = container.createDiv({ cls: "pm-chip-list" });
+      recentFiles.slice(0, recentLimit).forEach((file) => {
+        const chip = chips.createEl("button", {
+          text: file.basename,
+          cls: `pm-chip ${file.path === this.selectedNotePath ? "is-active" : ""}`,
+          attr: { type: "button", title: file.path }
+        });
+        chip.addEventListener("click", () => {
+          this.selectedNotePath = file.path;
+          void this.render();
+        });
+      });
+    }
   }
 
   private renderMindmapControls(
@@ -270,180 +336,177 @@ export class QuickDialogView extends BaseProjectView {
     selectedNode?: MindmapAnchorOption
   ): void {
     const project = projects.find((item) => item.id === this.selectedMindmapProjectId);
-    const projectCard = this.renderPathCard(container, {
-      icon: "folders",
-      title: "目标项目",
-      path: project?.label ?? "请选择项目",
-      muted: project?.note ?? "先选择项目，再展开该项目下的任务节点和评语节点。"
+    const pillRow = container.createDiv({ cls: "pm-target-pill-row" });
+
+    const projectPill = pillRow.createEl("button", {
+      cls: "pm-target-pill",
+      attr: { type: "button", title: "选择所属项目" }
     });
-    const projectActions = projectCard.createDiv({ cls: "pm-path-actions" });
-    const projectPicker = projectActions.createEl("button", { cls: "pm-button pm-button-secondary pm-path-button" });
-    setIcon(projectPicker, "folder-tree");
-    projectPicker.title = "选择项目";
-    projectPicker.addEventListener("click", () => {
+    const projIcon = projectPill.createSpan({ cls: "pm-target-pill-icon" });
+    setIcon(projIcon, "folder");
+    projectPill.createSpan({ cls: "pm-target-pill-text", text: project?.label ?? "选择项目…" });
+    projectPill.addEventListener("click", () => {
       new EntitySuggestModal<MindmapProjectOption>(this.app, {
         items: projects,
-        placeholder: "先选择项目",
-        emptyStateText: "暂无可补充导图的项目",
+        placeholder: "选择目标项目…",
+        emptyStateText: "暂无含任务的项目",
         getItemText: (item) => item.label,
         getItemNote: (item) => item.note,
         onChoose: (item) => {
           this.selectedMindmapProjectId = item.id;
           this.selectedTaskId = "";
           this.selectedCommentId = "";
-          this.render();
+          void this.render();
         }
       }).open();
     });
 
-    const nodeCard = this.renderPathCard(container, {
-      icon: "workflow",
-      title: "目标节点",
-      path: selectedNode?.pathLabel ?? "请选择导图节点",
-      muted: selectedNode?.note ?? "当前项目内的任务节点与评语节点都会在这里展示。"
+    const nodePill = pillRow.createEl("button", {
+      cls: "pm-target-pill",
+      attr: { type: "button", title: "选择任务或评语节点" }
     });
-    const nodeActions = nodeCard.createDiv({ cls: "pm-path-actions" });
-    const nodePicker = nodeActions.createEl("button", { cls: "pm-button pm-button-secondary pm-path-button" });
-    nodePicker.disabled = nodeOptions.length === 0;
-    setIcon(nodePicker, "list-tree");
-    nodePicker.title = "选择节点";
-    nodePicker.addEventListener("click", () => {
-      new EntitySuggestModal<MindmapAnchorOption>(this.app, {
-        items: nodeOptions,
-        placeholder: "选择项目内的任务或评语节点",
-        emptyStateText: "当前项目下暂无可用节点",
-        getItemGroup: (item) => item.taskTitle,
-        getItemText: (item) => item.label,
-        getItemNote: (item) => item.note,
-        onChoose: (item) => {
-          this.selectMindmapNode(item);
-          this.render();
-        }
-      }).open();
+    nodePill.disabled = nodeOptions.length === 0;
+    const nodeIcon = nodePill.createSpan({ cls: "pm-target-pill-icon" });
+    setIcon(nodeIcon, "git-commit-horizontal");
+    nodePill.createSpan({
+      cls: "pm-target-pill-text",
+      text: selectedNode
+        ? `${selectedNode.taskTitle}${selectedNode.kind === "comment" ? ` / ${selectedNode.pathLabel}` : ""}`
+        : "暂无可用节点"
     });
+    if (nodeOptions.length > 0) {
+      nodePill.addEventListener("click", () => {
+        new EntitySuggestModal<MindmapAnchorOption>(this.app, {
+          items: nodeOptions,
+          placeholder: "选择任务或评语节点…",
+          emptyStateText: "当前项目下暂无节点",
+          getItemGroup: (item) => item.taskTitle,
+          getItemText: (item) => item.label,
+          getItemNote: (item) => item.note,
+          onChoose: (item) => {
+            this.selectMindmapNode(item);
+            void this.render();
+          }
+        }).open();
+      });
+    }
 
-    const modeTabs = container.createDiv({ cls: "pm-segmented-control" });
-    [
-      ["child", "创建子节点"],
-      ["inside", "追加到节点正文"]
-    ].forEach(([value, label]) => {
-      const button = modeTabs.createEl("button", {
+    const modeTabs = container.createDiv({ cls: "pm-segmented-control is-compact is-full" });
+    (
+      [
+        ["child", "每行新建子评语"],
+        ["inside", "追加至节点正文"]
+      ] as const
+    ).forEach(([value, label]) => {
+      const btn = modeTabs.createEl("button", {
         text: label,
-        cls: `pm-segmented-item ${this.mindmapInsertMode === value ? "is-active" : ""}`
+        cls: `pm-segmented-item ${this.mindmapInsertMode === value ? "is-active" : ""}`,
+        attr: { type: "button" }
       });
-      button.addEventListener("click", () => {
-        this.mindmapInsertMode = value as MindmapInsertMode;
-        this.render();
+      btn.addEventListener("click", () => {
+        this.mindmapInsertMode = value;
+        void this.render();
       });
     });
 
-    const shortcutCard = container.createDiv({ cls: "pm-input-card" });
-    const shortcutHeader = shortcutCard.createDiv({ cls: "pm-input-card-header" });
-    shortcutHeader.createEl("strong", { text: "快捷节点" });
-    shortcutHeader.createDiv({ cls: "pm-muted", text: "跨任务共享，只保留最近使用的 6 个节点，并标注所属任务。" });
-    const shortcuts = shortcutCard.createDiv({ cls: "pm-anchor-chip-list pm-anchor-shortcut-list" });
-    if (recentNodeOptions.length === 0) {
-      shortcuts.createDiv({ cls: "pm-muted", text: "还没有快捷节点，保存过一次导图补充后会出现在这里。" });
-    } else {
+    if (recentNodeOptions.length > 0) {
+      const chips = container.createDiv({ cls: "pm-chip-list" });
       recentNodeOptions.forEach((option) => {
-        const chip = shortcuts.createEl("button", {
-          cls: `pm-anchor-chip pm-anchor-shortcut ${
-            selectedNode?.taskId === option.taskId && selectedNode?.commentId === option.commentId ? "is-active" : ""
-          }`
+        const isCurrent = selectedNode?.taskId === option.taskId && selectedNode?.commentId === option.commentId;
+        const chip = chips.createEl("button", {
+          text: option.kind === "task" ? option.taskTitle : `${option.taskTitle} · ${truncateText(option.note, 10)}`,
+          cls: `pm-chip ${isCurrent ? "is-active" : ""}`,
+          attr: { type: "button", title: `${option.taskTitle} · ${option.note}` }
         });
-        chip.title = `${option.taskTitle} · ${option.note}`;
-        chip.createSpan({ cls: "pm-anchor-shortcut-task", text: option.taskTitle });
-        chip.createSpan({ cls: "pm-anchor-shortcut-label", text: option.kind === "task" ? "任务节点" : option.pathLabel });
         chip.addEventListener("click", () => {
           this.selectedMindmapProjectId = option.projectId;
           this.selectMindmapNode(option);
-          this.render();
+          void this.render();
         });
       });
     }
   }
 
-  private renderPathCard(
-    container: HTMLElement,
-    options: { icon: string; title: string; path: string; muted: string }
-  ): HTMLElement {
-    const card = container.createDiv({ cls: "pm-path-card" });
-    const icon = card.createDiv({ cls: "pm-path-icon" });
-    setIcon(icon, options.icon);
-    const body = card.createDiv({ cls: "pm-path-copy" });
-    body.createDiv({ cls: "pm-path-label pm-muted", text: options.title });
-    body.createDiv({ cls: "pm-path-value", text: options.path });
-    body.createDiv({ cls: "pm-path-note pm-muted", text: options.muted });
-    return card;
+  private renderQuickTaskSyntaxDrawer(container: HTMLElement): void {
+    const drawer = container.createEl("details", { cls: "pm-syntax-drawer" });
+    const summary = drawer.createEl("summary", { cls: "pm-syntax-drawer-summary" });
+    summary.createSpan({ text: "语法速查 ▾（支持迁移 JSON / - [x] 完成 / + 任务：计划）" });
+
+    const list = drawer.createEl("ul", { cls: "pm-syntax-drawer-list" });
+    [
+      "数据迁移：直接粘贴“导出全部数据”复制的 JSON 即可完整恢复项目与任务。",
+      "计划创建：+ 任务：标题 @YYYY-MM-DD 09:00-10:00 !high status:doing repeat:daily count:5",
+      "组合容器：+ 组合：阶段名 @YYYY-MM-DD 09:00-11:00，下接两空格缩进 + 子任务：…",
+      "今日勾选：仅粘贴 - [x] 今日已有任务标题，自动完成当天实例。"
+    ].forEach((text) => list.createEl("li", { text }));
   }
 
-  private renderQuickTaskPreview(container: HTMLElement, textarea: HTMLTextAreaElement): void {
-    const previewCard = container.createDiv({ cls: "pm-input-card pm-dialog-task-preview" });
-    const header = previewCard.createDiv({ cls: "pm-input-card-header" });
-    header.createEl("strong", { text: "实时任务预览" });
-    header.createDiv({ cls: "pm-muted", text: "支持数据迁移 JSON、今日完成极简 Markdown 和新任务计划复杂 Markdown。" });
-    const body = previewCard.createDiv({ cls: "pm-dialog-task-preview-body" });
+  private updateQuickTaskPreview(container: HTMLElement, rawText: string): void {
+    container.empty();
+    if (!rawText.trim()) {
+      container.addClass("is-hidden");
+      return;
+    }
+    container.removeClass("is-hidden");
 
-    const renderPreview = (): void => {
-      body.empty();
-      const preview = this.plugin.store.previewFormattedTasks(textarea.value, {
-        defaultDate: toDateKey(now())
+    const preview = this.plugin.store.previewFormattedTasks(rawText, {
+      defaultDate: toDateKey(now())
+    });
+
+    const summaryBar = container.createDiv({ cls: "pm-preview-summary-bar" });
+    if (preview.sourceFormat === "data-migration" && preview.dataMigration) {
+      summaryBar.createSpan({ text: `✓ 已识别数据迁移 JSON · 项目 ${preview.dataMigration.projects} · 任务 ${preview.dataMigration.tasks}` });
+    } else {
+      const formatText = preview.sourceFormat === "markdown-minimal" ? "今日完成清单" : "计划任务";
+      summaryBar.createSpan({
+        text: `✓ 已识别 ${preview.summary.total} 项${formatText}${
+          preview.summary.createCount > 0 ? `（新增 ${preview.summary.createCount}）` : ""
+        }${preview.summary.overwriteCount > 0 ? `（覆盖 ${preview.summary.overwriteCount}）` : ""}`
       });
-      const summaryGrid = body.createDiv({ cls: "pm-import-summary-grid" });
-      const summaryItems =
-        preview.sourceFormat === "data-migration" && preview.dataMigration
-          ? [
-              ["记录类型", "数据迁移 JSON"],
-              ["项目 / 任务", `${preview.dataMigration.projects} / ${preview.dataMigration.tasks}`],
-              ["实例 / 导图关系", `${preview.dataMigration.occurrences} / ${preview.dataMigration.mindmapLinks}`],
-              ["新增 / 覆盖", `${preview.summary.createCount} / ${preview.summary.overwriteCount}`]
-            ]
-          : [
-              ["任务总数", String(preview.summary.total)],
-              ["普通 / 组合", `${preview.tasks.filter((task) => task.input.kind !== "composite").length} / ${preview.summary.composite}`],
-              ["每日 / 每周 / 每月", `${preview.tasks.filter((task) => task.input.recurrence === "daily").length} / ${preview.tasks.filter((task) => task.input.recurrence === "weekly").length} / ${preview.tasks.filter((task) => task.input.recurrence === "monthly").length}`],
-              ["新增 / 覆盖", `${preview.summary.createCount} / ${preview.summary.overwriteCount}`]
-            ];
-      summaryItems.forEach(([label, value]) => {
-        const card = summaryGrid.createDiv({ cls: "pm-import-summary-card" });
-        card.createDiv({ cls: "pm-muted", text: label });
-        card.createEl("strong", { text: value });
+    }
+
+    if (preview.tasks.length > 0) {
+      const rows = container.createDiv({ cls: "pm-preview-compact-list" });
+      preview.tasks.slice(0, 5).forEach((task) => {
+        const row = rows.createDiv({ cls: "pm-preview-compact-row" });
+        row.createSpan({ cls: "pm-preview-compact-title", text: task.input.title });
+        row.createSpan({
+          cls: "pm-preview-compact-meta pm-tabular",
+          text: `${task.input.date} · ${importActionText(task.action)}`
+        });
       });
-
-      const rows = body.createDiv({ cls: "pm-dialog-task-preview-list" });
-      if (preview.tasks.length === 0) {
-        rows.createDiv({ cls: "pm-muted", text: "输入数据迁移 JSON、今日完成或任务计划后，这里会显示导入动作。" });
-      } else {
-        preview.tasks.slice(0, 8).forEach((task) => {
-          const row = rows.createDiv({ cls: "pm-dialog-task-preview-item" });
-          row.createEl("strong", { text: task.input.title });
-          row.createDiv({
-            cls: "pm-muted",
-            text: [
-              task.input.kind === "composite" ? "组合任务" : "普通任务",
-              recurrenceText(task.input.recurrence),
-              task.projectName ?? "未归属项目",
-              task.input.date,
-              task.input.startTime && task.input.endTime ? `${task.input.startTime}-${task.input.endTime}` : "未排期",
-              importActionText(task.action)
-            ].join(" · ")
-          });
-        });
+      if (preview.tasks.length > 5) {
+        rows.createDiv({ cls: "pm-muted", text: `…另有 ${preview.tasks.length - 5} 项` });
       }
+    }
 
-      if (preview.issues.length > 0) {
-        const issueList = body.createEl("ul", { cls: "pm-import-issues" });
-        preview.issues.slice(0, 6).forEach((issue) => {
-          issueList.createEl("li", { text: `第 ${issue.line} 行：${issue.message}${issue.blocking ? "（阻止导入）" : ""}` });
-        });
-      }
-    };
-
-    renderPreview();
-    textarea.addEventListener("input", renderPreview);
+    if (preview.issues.length > 0) {
+      const issueList = container.createEl("ul", { cls: "pm-import-issues" });
+      preview.issues.slice(0, 4).forEach((issue) => {
+        issueList.createEl("li", { text: `第 ${issue.line} 行：${issue.message}${issue.blocking ? "（阻止提交）" : ""}` });
+      });
+    }
   }
 
-  private ensureDialogSelections(tasks: Task[], allFiles: TFile[], recentFiles: TFile[], projects: MindmapProjectOption[]): void {
+  private footerHintForTarget(): string {
+    if (this.target === "daily-note") {
+      return this.config.dailyNoteHeader.enabled ? "自动附带时间标题" : "直接追加正文";
+    }
+    if (this.target === "task-note") {
+      return this.config.noteAppendHeader.enabled ? "自动附带追加标题" : "直接追加正文";
+    }
+    if (this.target === "quick-task") {
+      return "自动识别 JSON 与 Markdown";
+    }
+    return this.mindmapInsertMode === "inside" ? "并入节点描述" : "按行生成评语节点";
+  }
+
+  private ensureDialogSelections(
+    tasks: Task[],
+    allFiles: TFile[],
+    recentFiles: TFile[],
+    projects: MindmapProjectOption[]
+  ): void {
     if ((!this.selectedTaskId || !tasks.some((task) => task.id === this.selectedTaskId)) && tasks.length > 0) {
       this.selectedTaskId = tasks[0].id;
       this.selectedCommentId = "";
@@ -463,26 +526,26 @@ export class QuickDialogView extends BaseProjectView {
   }
 
   private placeholderForTarget(): string {
+    const today = toDateKey(now());
     if (this.target === "quick-task") {
       return [
-        "#项目：新的学习计划",
-        "+ 任务：普通任务 @2026-05-18 09:00-10:00 !high status:doing",
-        "+ 组合：组合任务 @2026-05-18 14:00-15:00",
-        "  + 子任务：子任务一 @2026-05-18 14:05-14:25 status:todo",
-        "  + 子任务：子任务二 @2026-05-18 14:25-14:45 status:todo",
-        "+ 任务：每日复习 @2026-05-18 20:00-20:30 repeat:daily count:5",
-        "+ 任务：每月回顾 @2026-05-18 21:00-21:30 status:todo repeat:monthly count:4"
+        "#项目：本周计划",
+        `+ 任务：重点推进任务 @${today} 09:00-10:00 !high status:doing`,
+        `+ 组合：阶段模块 @${today} 14:00-15:00`,
+        `  + 子任务：拆分步骤一 @${today} 14:00-14:30 status:todo`,
+        "",
+        "也可直接粘贴数据迁移 JSON 或 - [x] 今日已完成任务标题"
       ].join("\n");
     }
     if (this.target === "mindmap") {
       return this.mindmapInsertMode === "inside"
-        ? "输入后会追加到当前节点正文…"
-        : "每一行会创建为一个评语子节点，例如：\n今天阅读效率不错\n语法题需要单独复盘";
+        ? "输入补充说明，提交后将追加到所选节点正文…"
+        : "每行会创建一个评语子节点，例如：\n核心逻辑已梳理完成\n边界条件需补充单测";
     }
     if (this.target === "task-note") {
-      return "在此输入或粘贴内容…";
+      return "输入要追加到目标笔记的 Markdown 内容…";
     }
-    return "在此输入或粘贴内容…";
+    return "随手记录想法、进展或今日日记…";
   }
 
   private async submit(content: string, tasks: Task[]): Promise<void> {
@@ -503,13 +566,13 @@ export class QuickDialogView extends BaseProjectView {
           syncMode: "import-only",
           lastSyncedAt: new Date().toISOString()
         },
-        historySummary: "从快速记录创建任务"
+        historySummary: "从快速记录导入任务"
       });
       this.plugin.settings = this.plugin.store.getConfig();
       return;
     }
     if (this.target === "task-note") {
-      await this.appendMarkdownNote(this.selectedNotePath, trimmed, this.plugin.settings.noteAppendHeader);
+      await this.appendMarkdownNote(this.selectedNotePath, trimmed, this.config.noteAppendHeader);
       return;
     }
     const selected = this.plugin.store.getTask(this.selectedTaskId) ?? tasks.find((task) => task.id === this.selectedTaskId);
@@ -533,7 +596,8 @@ export class QuickDialogView extends BaseProjectView {
 
   private ensureMindmapNodeSelection(options: MindmapAnchorOption[]): MindmapAnchorOption | undefined {
     const selected =
-      options.find((option) => option.taskId === this.selectedTaskId && option.commentId === (this.selectedCommentId || null)) ?? options[0];
+      options.find((option) => option.taskId === this.selectedTaskId && option.commentId === (this.selectedCommentId || null)) ??
+      options[0];
     if (!selected) {
       this.selectedTaskId = "";
       this.selectedCommentId = "";
@@ -588,14 +652,15 @@ export class QuickDialogView extends BaseProjectView {
   }
 
   private resolveDailyNotePath(): string {
-    const fileName = formatDateTimePattern(now(), this.plugin.settings.dailyNoteDateFormat || "YYYY-MM-DD");
-    return this.plugin.settings.dailyNoteMode === "single-file"
-      ? normalizePath(this.plugin.settings.dailyNoteSingleFilePath)
-      : normalizePath(`${this.plugin.settings.dailyNoteFolder}/${fileName}.md`);
+    const cfg = this.config;
+    const fileName = formatDateTimePattern(now(), cfg.dailyNoteDateFormat || "YYYY-MM-DD");
+    return cfg.dailyNoteMode === "single-file"
+      ? normalizePath(cfg.dailyNoteSingleFilePath || "日记/快速记录.md")
+      : normalizePath(`${cfg.dailyNoteFolder || "日记"}/${fileName}.md`);
   }
 
   private async appendDailyNote(content: string): Promise<void> {
-    await this.appendMarkdownNote(this.resolveDailyNotePath(), content, this.plugin.settings.dailyNoteHeader);
+    await this.appendMarkdownNote(this.resolveDailyNotePath(), content, this.config.dailyNoteHeader);
   }
 
   private async appendMarkdownNote(path: string, content: string, headerConfig: AppendHeaderConfig): Promise<void> {
@@ -609,8 +674,8 @@ export class QuickDialogView extends BaseProjectView {
     const blocks = [existing.trimEnd(), header, content].filter((part) => part.trim().length > 0);
     const next = `${blocks.join("\n\n")}\n`;
     const file = this.app.vault.getAbstractFileByPath(filePath);
-    if (file) {
-      await this.app.vault.modify(file as TFile, next);
+    if (file instanceof TFile) {
+      await this.app.vault.modify(file, next);
     } else {
       await this.app.vault.adapter.write(filePath, next);
     }
@@ -636,20 +701,20 @@ export class QuickDialogView extends BaseProjectView {
     });
   }
 
-  private getRecentNoteFiles(allFiles: TFile[]): TFile[] {
+  private getRecentNoteFiles(allFiles: TFile[], limit: number): TFile[] {
     const byPath = new Map(allFiles.map((file) => [file.path, file]));
     const operated = this.plugin.store
-      .getRecentDialogFilePaths(10)
+      .getRecentDialogFilePaths(limit)
       .map((path) => byPath.get(path))
       .filter((file): file is TFile => Boolean(file));
-    if (operated.length >= 10) {
-      return operated.slice(0, 10);
+    if (operated.length >= limit) {
+      return operated.slice(0, limit);
     }
     const used = new Set(operated.map((file) => file.path));
     const fallback = [...allFiles]
       .sort((left, right) => right.stat.mtime - left.stat.mtime)
       .filter((file) => !used.has(file.path))
-      .slice(0, Math.max(0, 10 - operated.length));
+      .slice(0, Math.max(0, limit - operated.length));
     return [...operated, ...fallback];
   }
 
@@ -672,21 +737,12 @@ export class QuickDialogView extends BaseProjectView {
   }
 }
 
-type ToolbarAction = "bold" | "italic" | "heading" | "list" | "quote" | "code";
+type ToolbarAction = "bold" | "italic" | "heading" | "list" | "todo" | "quote" | "code";
 type QuickTaskShortcut = {
   label: string;
   hint: string;
   snippet: string;
 };
-
-function getTargetCards(): QuickTargetCard[] {
-  return [
-    { value: "daily-note", label: "写日记", desc: "保存到每日记录", icon: "book-marked" },
-    { value: "task-note", label: "追加笔记", desc: "选择任意 Markdown 文件", icon: "file-pen-line" },
-    { value: "quick-task", label: "创建任务", desc: "解析多行任务语法", icon: "list-plus" },
-    { value: "mindmap", label: "补充导图", desc: "支持节点正文 / 子节点两种方式", icon: "git-branch-plus" }
-  ];
-}
 
 function buildAppendHeader(config: AppendHeaderConfig, date: Date): string {
   if (!config.enabled) {
@@ -702,9 +758,7 @@ function buildAppendHeader(config: AppendHeaderConfig, date: Date): string {
 
 function sortTasksForMindmapSelection(tasks: Task[], getProjectName: (task: Task) => string): Task[] {
   return [...tasks].sort((left, right) => {
-    const leftProject = getProjectName(left);
-    const rightProject = getProjectName(right);
-    const projectCompare = leftProject.localeCompare(rightProject, "zh-Hans-CN");
+    const projectCompare = getProjectName(left).localeCompare(getProjectName(right), "zh-Hans-CN");
     if (projectCompare !== 0) {
       return projectCompare;
     }
@@ -726,7 +780,7 @@ function buildMindmapProjectOptions(tasks: Task[], getProjectName: (task: Task) 
     projects.set(key, {
       id: key,
       label: getProjectName(task),
-      note: key === UNASSIGNED_PROJECT_KEY ? "未归属项目任务会在这里集中展示。" : "选择后只展示该项目下的任务节点与评语节点。"
+      note: key === UNASSIGNED_PROJECT_KEY ? "未归属项目的独立任务" : "展示该项目下的任务与评语节点"
     });
   });
   return [...projects.values()].sort((left, right) => {
@@ -752,7 +806,9 @@ function buildMindmapAnchorOptions(tasks: Task[]): MindmapAnchorOption[] {
     const key = parentId && taskById.has(parentId) ? parentId : null;
     taskChildrenByParent.set(key, [...(taskChildrenByParent.get(key) ?? []), task]);
   });
-  taskChildrenByParent.forEach((items) => items.sort((a, b) => a.viewState.mindmap.childOrder - b.viewState.mindmap.childOrder || compareTaskTitles(a, b)));
+  taskChildrenByParent.forEach((items) =>
+    items.sort((a, b) => a.viewState.mindmap.childOrder - b.viewState.mindmap.childOrder || compareTaskTitles(a, b))
+  );
 
   const options: MindmapAnchorOption[] = [];
   const visitComments = (task: Task, parentCommentId: string | null, depth: number): void => {
@@ -768,12 +824,13 @@ function buildMindmapAnchorOptions(tasks: Task[]): MindmapAnchorOption[] {
         label: `${prefix}评语 · ${truncateText(comment.content, 20)}`,
         note: comment.content,
         taskTitle: task.title,
-        pathLabel: `评语 · ${truncateText(comment.content, 24)}`,
+        pathLabel: `评语 · ${truncateText(comment.content, 20)}`,
         kind: "comment"
       });
       visitComments(task, comment.id, depth + 1);
     });
   };
+
   const visitTasks = (parentTaskId: string | null, depth: number): void => {
     (taskChildrenByParent.get(parentTaskId) ?? []).forEach((task) => {
       const prefix = depth > 0 ? "· ".repeat(depth) : "";
@@ -782,7 +839,7 @@ function buildMindmapAnchorOptions(tasks: Task[]): MindmapAnchorOption[] {
         commentId: null,
         projectId: mindmapProjectKey(task),
         label: `${prefix}${task.title}`,
-        note: `${task.projectId ? "项目任务" : "未归属项目"} · ${task.date} · ${statusText(task.status)}`,
+        note: `${task.date} · ${task.kind === "composite" ? "组合容器" : statusLabel(task.status)} · ${formatTaskRecurrenceSummary(task.recurrence, task.recurrenceCount, task.recurrenceUntil, true)}`,
         taskTitle: task.title,
         pathLabel: task.title,
         kind: "task"
@@ -795,53 +852,28 @@ function buildMindmapAnchorOptions(tasks: Task[]): MindmapAnchorOption[] {
   return options;
 }
 
-function editorHint(target: DialogTarget, mode: MindmapInsertMode): string {
-  if (target === "mindmap") {
-    return mode === "inside" ? "当前会把内容并入所选节点正文。" : "当前会把每一行解析成一个新的评语节点。";
-  }
-  if (target === "quick-task") {
-    return "数据迁移 JSON 用于恢复数据；+ 任务 / + 组合用于计划；极简勾选只用于完成今日已有任务。";
-  }
-  return "编辑区已包裹成独立卡片，便于专注输入。";
-}
-
 function buildQuickTaskShortcuts(): QuickTaskShortcut[] {
   const today = toDateKey(now());
   return [
     {
-      label: "普通任务",
-      hint: "插入普通任务模板",
-      snippet: `+ 任务：普通任务 @${today} 09:00-09:30 status:todo`
+      label: "+ 单次任务",
+      hint: "插入普通单次任务模板",
+      snippet: `+ 任务：任务名称 @${today} 09:00-09:30 status:doing`
     },
     {
-      label: "组合任务",
-      hint: "插入组合任务模板和两个子任务",
-      snippet: `+ 组合：组合任务 @${today} 10:00-11:00\n  + 子任务：子任务一 @${today} 10:05-10:25 status:todo\n  + 子任务：子任务二 @${today} 10:25-10:45 status:todo`
+      label: "+ 每日冲刺",
+      hint: "插入每日重复冲刺任务模板",
+      snippet: `+ 任务：每日冲刺学习 @${today} 19:00-19:35 repeat:daily count:30 status:doing`
     },
     {
-      label: "单次",
-      hint: "插入单次任务模板",
-      snippet: `+ 任务：单次任务 @${today} 14:00-14:30 count:1 status:todo`
+      label: "+ 阶段容器",
+      hint: "插入阶段容器与两个子任务",
+      snippet: `+ 组合：阶段模块 @${today} 10:00-11:00\n  + 子任务：步骤一 @${today} 10:00-10:30 status:todo\n  + 子任务：步骤二 @${today} 10:30-11:00 status:todo`
     },
     {
-      label: "每日",
-      hint: "插入每日任务模板",
-      snippet: `+ 任务：每日任务 @${today} 20:00-20:20 repeat:daily count:7 status:todo`
-    },
-    {
-      label: "每周此时",
-      hint: "插入每周重复模板",
-      snippet: `+ 任务：每周任务 @${today} 21:00-21:30 repeat:weekly count:4 status:todo`
-    },
-    {
-      label: "每月此时",
-      hint: "插入每月重复模板",
-      snippet: `+ 任务：每月任务 @${today} 21:00-21:30 repeat:monthly count:6 status:todo`
-    },
-    {
-      label: "未归属项目",
-      hint: "插入未归属项目分组",
-      snippet: "#项目："
+      label: "#项目",
+      hint: "插入项目声明头",
+      snippet: "#项目：项目名称"
     }
   ];
 }
@@ -861,15 +893,17 @@ function applyEditorFormat(textarea: HTMLTextAreaElement, action: ToolbarAction)
   const selected = textarea.value.slice(start, end);
   let next = selected;
   if (action === "bold") {
-    next = `**${selected || "加粗"}**`;
+    next = `**${selected || "加粗文本"}**`;
   } else if (action === "italic") {
-    next = `*${selected || "斜体"}*`;
+    next = `*${selected || "斜体文本"}*`;
   } else if (action === "heading") {
     next = `## ${selected || "标题"}`;
   } else if (action === "list") {
     next = prefixEachLine(selected || "列表项", "- ");
+  } else if (action === "todo") {
+    next = prefixEachLine(selected || "待办事项", "- [ ] ");
   } else if (action === "quote") {
-    next = prefixEachLine(selected || "引用", "> ");
+    next = prefixEachLine(selected || "引用内容", "> ");
   } else if (action === "code") {
     next = selected.includes("\n") ? `\`\`\`\n${selected || "代码"}\n\`\`\`` : `\`${selected || "代码"}\``;
   }
@@ -908,34 +942,17 @@ function compareTaskTitles(left: Task, right: Task): number {
   return left.date.localeCompare(right.date);
 }
 
-function statusText(status: Task["status"]): string {
-  if (status === "doing") {
-    return "进行中";
-  }
-  if (status === "blocked") {
-    return "阻塞";
-  }
-  if (status === "done") {
-    return "已完成";
-  }
-  return "待办";
-}
-
-function recurrenceText(recurrence: Task["recurrence"]): string {
-  return recurrenceLabel(recurrence);
-}
-
 function importActionText(action: "create" | "overwrite" | "complete-today" | "complete-series"): string {
   if (action === "complete-series") {
-    return "完成并结束整个系列";
+    return "结束系列";
   }
   if (action === "complete-today") {
-    return "完成当天";
+    return "完成今日";
   }
   if (action === "overwrite") {
-    return "覆盖已有任务";
+    return "覆盖";
   }
-  return "新增任务";
+  return "新增";
 }
 
 function truncateText(value: string, maxLength: number): string {

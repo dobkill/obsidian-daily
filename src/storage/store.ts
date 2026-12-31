@@ -58,14 +58,18 @@ import {
 } from "../importExport/dataMigration";
 import { addDays, addMinutes, compareDateKeys, formatMinutesToTime, now, parseDateKey, parseTimeToMinutes, toDateKey, toIsoLocal } from "../utils/date";
 import { MARKDOWN_FORMAT_GUIDE } from "../utils/markdownGuide";
+import { normalizeUiThemeMode } from "../utils/themeMode";
 import {
   MAX_GENERATED_OCCURRENCES,
   SINGLE_TASK_RECURRENCE_COUNT,
   advanceRecurrenceDate,
   detectRecurrenceFromDates,
   isCompositeKind,
+  isPermanentCount,
+  isSingleOccurrenceSeries,
   normalizeTaskRecurrence,
-  shouldConsumeOccurrence
+  shouldConsumeOccurrence,
+  shouldPostponeUncompleted
 } from "../domain/taskRules";
 import {
   appendOccurrenceDate,
@@ -78,6 +82,8 @@ import {
 export const DEFAULT_CONFIG: PluginConfig = {
   version: "0.3.0",
   dataFolder: "project-manager-data",
+  uiThemeMode: "obsidian",
+  flattenSingleChildContainers: true,
   overviewTab1Name: "任务总览",
   overviewTab2Name: "项目进度",
   dialogTabName: "快速记录",
@@ -111,7 +117,10 @@ export const DEFAULT_CONFIG: PluginConfig = {
     separator: " ",
     prefix: "",
     suffix: ""
-  }
+  },
+  desktopTimelineAlwaysOnTop: true,
+  desktopTimelineOpacity: 0.88,
+  desktopTimelineShowCompleted: false
 };
 
 const PROJECTS_FILE = "projects.json";
@@ -302,22 +311,30 @@ export class ProjectManagementStore extends Events {
     const scheduled = this.getTasksForDate(date)
       .filter((task) => task.startTime && task.endTime)
       .sort(compareOccurrences);
-    const defaultStartTime = this.config.defaultTaskStartTime;
-    const fallback = {
-      startTime: defaultStartTime,
-      endTime: addMinutes(defaultStartTime, this.config.defaultTaskDurationMinutes)
+    const duration = Math.max(5, Math.min(240, this.config.defaultTaskDurationMinutes || 30));
+    const slot = Math.max(1, Math.min(60, this.config.timeSlotMinutes || 15));
+    const defaultStartMinutes = parseTimeToMinutes(this.config.defaultTaskStartTime) ?? 7 * 60;
+    const buildClampedWindow = (startMinutes: number): { startTime: string; endTime: string } => {
+      const safeStart = Math.max(0, Math.min(startMinutes, 23 * 60 + 50));
+      const safeEnd = Math.min(23 * 60 + 59, safeStart + duration);
+      return {
+        startTime: formatMinutesToTime(safeStart),
+        endTime: formatMinutesToTime(Math.max(safeStart + 1, safeEnd))
+      };
     };
+    const fallback = buildClampedWindow(defaultStartMinutes);
     if (scheduled.length === 0) {
       return fallback;
     }
-    const latest = [...scheduled].reverse().find((task) => task.endTime);
-    if (!latest?.endTime) {
+    const latestEndMinutes = scheduled.reduce((maxEnd, task) => {
+      const end = parseTimeToMinutes(task.endTime);
+      return end !== null && end > maxEnd ? end : maxEnd;
+    }, -1);
+    if (latestEndMinutes < 0 || latestEndMinutes >= 23 * 60 + 50) {
       return fallback;
     }
-    return {
-      startTime: latest.endTime,
-      endTime: addMinutes(latest.endTime, this.config.defaultTaskDurationMinutes)
-    };
+    const snappedStart = Math.min(snapMinutes(latestEndMinutes, slot), 23 * 60 + 50);
+    return buildClampedWindow(snappedStart);
   }
 
   async initialize(): Promise<void> {
@@ -443,10 +460,13 @@ export class ProjectManagementStore extends Events {
       sourceLinks: patch.sourceLinks ?? original.sourceLinks,
       notes: patch.notes ?? original.notes,
       mindmapComments: patch.mindmapComments ?? original.mindmapComments,
-      completed: patch.completed ?? isTaskFullyCompleted(original)
+      completed: patch.completed
     });
 
     const built = this.buildSeriesTask(merged, original, patch.completed);
+    if (built.kind === "simple" && patch.completed === undefined) {
+      syncSeriesCompletionWithStatusTransition(built, original.status);
+    }
     const [next] = options.autoResolveConflicts ? this.autoResolveTaskConflicts([built], occurrenceKeysForTask(original)) : [built];
     if (!next) {
       throw new Error("任务更新失败");
@@ -478,6 +498,18 @@ export class ProjectManagementStore extends Events {
           completedAt: toIsoLocal(now())
         })
       : next.occurrenceStates.filter((item) => item.date !== date);
+    if (next.kind === "simple") {
+      if (!completed && next.status === "done") {
+        next.status = "doing";
+        next.viewState = mergeViewState(next.viewState, { board: { ...next.viewState.board, columnId: "doing" } }, "doing");
+      } else if (completed && !isPermanentCount(next.recurrenceCount)) {
+        const probeStatus = next.status === "done" ? "doing" : next.status;
+        if (getTaskExecutionProgress({ ...next, status: probeStatus }).completedSeries) {
+          next.status = "done";
+          next.viewState = mergeViewState(next.viewState, { board: { ...next.viewState.board, columnId: "done" } }, "done");
+        }
+      }
+    }
     next.updatedAt = toIsoLocal(now());
     next.revision = (next.revision ?? 0) + 1;
     this.replaceTasks([original.id], [next]);
@@ -614,7 +646,6 @@ export class ProjectManagementStore extends Events {
     const next = cloneTask(original);
     if (patch.status && next.kind !== "composite") {
       next.status = normalizeTaskStatus(patch.status);
-      next.viewState = mergeViewState(next.viewState, { board: { ...next.viewState.board, columnId: next.status } }, next.status);
     }
     if (patch.priority !== undefined && next.kind !== "composite") {
       next.priority = normalizeTaskPriority(patch.priority);
@@ -622,6 +653,10 @@ export class ProjectManagementStore extends Events {
     next.tags = [];
     if (patch.viewState) {
       next.viewState = mergeViewState(next.viewState, patch.viewState, next.status);
+    }
+    if (patch.status && next.kind !== "composite") {
+      next.viewState = mergeViewState(next.viewState, { board: { ...next.viewState.board, columnId: next.status } }, next.status);
+      syncSeriesCompletionWithStatusTransition(next, original.status);
     }
     if (patch.notes) {
       next.notes = normalizeTaskNotes(patch.notes);
@@ -1191,14 +1226,18 @@ export class ProjectManagementStore extends Events {
     if (!task) {
       return;
     }
-    const effectiveDate = throughDate ?? task.occurrenceDates[task.occurrenceDates.length - 1];
+    const effectiveDate =
+      throughDate ??
+      (shouldPostponeUncompleted(task)
+        ? getEffectiveOccurrenceDates(task, toDateKey(now())).slice(-1)[0] ?? toDateKey(now())
+        : task.occurrenceDates[task.occurrenceDates.length - 1]);
     if (!isOccurrenceDateAvailable(task, effectiveDate, effectiveDate)) {
       throw new Error("任务发生日期不存在");
     }
     const source = cloneTask(task);
     appendOccurrenceDate(source, effectiveDate);
     const next = cloneTask(source);
-    const effectiveDates = isCompletionGatedTask(source) ? getEffectiveOccurrenceDates(source, effectiveDate) : source.occurrenceDates;
+    const effectiveDates = shouldPostponeUncompleted(source) ? getEffectiveOccurrenceDates(source, effectiveDate) : source.occurrenceDates;
     const datesToComplete = effectiveDates.filter((date) => compareDateKeys(date, effectiveDate) <= 0);
     if (datesToComplete.length === 0) {
       throw new Error("没有可保留的任务发生日期");
@@ -1214,13 +1253,17 @@ export class ProjectManagementStore extends Events {
       return records;
     }, []);
     next.date = next.occurrenceDates[0];
-    if (isCompletionGatedTask(next)) {
+    if (shouldPostponeUncompleted(next)) {
       next.recurrenceCount = next.occurrenceDates.length;
       next.recurrenceUntil = null;
     } else {
       next.recurrence = detectRecurrenceFromDates(next.occurrenceDates);
       next.recurrenceCount = next.occurrenceDates.length;
       next.recurrenceUntil = next.occurrenceDates.length > 1 ? next.occurrenceDates[next.occurrenceDates.length - 1] : null;
+    }
+    if (next.kind === "simple") {
+      next.status = "done";
+      next.viewState = mergeViewState(next.viewState, { board: { ...next.viewState.board, columnId: "done" } }, "done");
     }
     next.updatedAt = stamp;
     next.revision = (next.revision ?? 0) + 1;
@@ -1320,12 +1363,27 @@ export class ProjectManagementStore extends Events {
     this.trigger("changed");
   }
 
+  getProjectExecutionSummary(projectId: string): { totalSteps: number; completedSteps: number; progress: number } {
+    const executableTasks = this.getTasksForProject(projectId).filter((task) => task.kind === "simple");
+    const totals = executableTasks.reduce(
+      (acc, task) => {
+        const progress = getTaskExecutionProgress(task);
+        acc.totalSteps += progress.total;
+        acc.completedSteps += progress.completed;
+        return acc;
+      },
+      { totalSteps: 0, completedSteps: 0 }
+    );
+    const progress = totals.totalSteps === 0 ? 0 : Math.round((totals.completedSteps / totals.totalSteps) * 100);
+    return {
+      totalSteps: totals.totalSteps,
+      completedSteps: totals.completedSteps,
+      progress
+    };
+  }
+
   getProjectProgress(projectId: string): number {
-    const progress = summarizeOccurrencesProgress(this.getOccurrencesForProject(projectId).filter((occurrence) => occurrence.kind === "simple"));
-    if (progress.totalSteps === 0) {
-      return 0;
-    }
-    return Math.round((progress.completedSteps / progress.totalSteps) * 100);
+    return this.getProjectExecutionSummary(projectId).progress;
   }
 
   private buildTaskImportPreview(tasks: ParsedImportTask[], issues: TaskImportPreview["issues"]): TaskImportPreview {
@@ -1582,7 +1640,8 @@ export class ProjectManagementStore extends Events {
       }
       const normalizedPatch: TaskInput = {
         ...input,
-        completed: false
+        occurrenceOverrides: input.occurrenceOverrides ?? [],
+        completed: undefined
       };
       const updated = await this.updateTask(existing.id, normalizedPatch, "series", { autoResolveConflicts: true });
       return updated;
@@ -1729,37 +1788,47 @@ export class ProjectManagementStore extends Events {
   private buildSeriesTask(input: TaskInput, original?: Task, completedPatch?: boolean): Task {
     const timestamp = toIsoLocal(now());
     const id = original?.id ?? crypto.randomUUID();
-    const occurrenceDates = buildOccurrenceDates(input);
-    const subtasks = resolveTaskSubtasks(input.subtasks, input.kind ?? "simple", original?.subtasks ?? []);
+    const resolvedKind: TaskKind = input.kind ?? "simple";
+    const resolvedStatus: TaskStatus = resolvedKind === "composite" ? "todo" : input.status ?? original?.status ?? "todo";
+    const generatedDates = buildOccurrenceDates(input);
+    const subtasks = resolveTaskSubtasks(input.subtasks, resolvedKind, original?.subtasks ?? []);
     const occurrenceStates = resolveOccurrenceStates({
       input,
       original,
       subtasks,
-      occurrenceDates,
+      occurrenceDates: generatedDates,
       timestamp,
       completedPatch
     });
+    const completedHistoryDates = occurrenceStates.filter((state) => Boolean(state.completedAt)).map((state) => state.date);
+    const occurrenceDates = [...new Set([...generatedDates, ...completedHistoryDates])].sort(compareDateKeys);
+    const mergedViewState = mergeViewState(original?.viewState, input.viewState, resolvedStatus);
+    if (resolvedKind === "simple") {
+      mergedViewState.board.columnId = resolvedStatus;
+    }
     return {
       id,
-      kind: input.kind ?? "simple",
+      kind: resolvedKind,
       title: input.title,
       description: input.description,
       projectId: input.projectId,
-      status: input.kind === "composite" ? "todo" : input.status ?? original?.status ?? "todo",
-      priority: input.kind === "composite" ? undefined : input.priority ?? original?.priority,
+      status: resolvedStatus,
+      priority: resolvedKind === "composite" ? undefined : input.priority ?? original?.priority,
       tags: [],
-      date: occurrenceDates[0],
+      date: generatedDates[0] ?? occurrenceDates[0],
       startTime: input.startTime,
       endTime: input.endTime,
-      recurrence: input.kind === "composite" ? "daily" : input.recurrence,
-      recurrenceCount: input.kind === "composite" ? SINGLE_TASK_RECURRENCE_COUNT : input.recurrenceCount ?? null,
-      recurrenceUntil: input.kind === "composite" ? null : input.recurrenceUntil ?? null,
-      consumeRequiresCompletion: input.kind === "composite" ? false : Boolean(input.consumeRequiresCompletion),
+      recurrence: resolvedKind === "composite" ? "daily" : input.recurrence,
+      recurrenceCount: resolvedKind === "composite" ? SINGLE_TASK_RECURRENCE_COUNT : input.recurrenceCount ?? null,
+      recurrenceUntil: resolvedKind === "composite" ? null : input.recurrenceUntil ?? null,
+      consumeRequiresCompletion: resolvedKind === "composite" ? false : Boolean(input.consumeRequiresCompletion),
       subtasks,
       occurrenceDates,
       occurrenceStates,
-      occurrenceOverrides: (input.occurrenceOverrides ?? original?.occurrenceOverrides ?? []).filter((override) => occurrenceDates.includes(override.date)),
-      viewState: mergeViewState(original?.viewState, input.viewState, input.kind === "composite" ? "todo" : input.status ?? original?.status ?? "todo"),
+      occurrenceOverrides: (input.occurrenceOverrides ?? original?.occurrenceOverrides ?? []).filter(
+        (override) => occurrenceDates.includes(override.date) || override.skipped === true
+      ),
+      viewState: mergedViewState,
       sourceLinks: input.sourceLinks ?? original?.sourceLinks ?? [],
       notes: input.notes ?? original?.notes ?? [],
       mindmapComments: normalizeMindmapComments(input.mindmapComments ?? original?.mindmapComments, id),
@@ -1828,7 +1897,8 @@ export class ProjectManagementStore extends Events {
             occupied.set(occurrence.date, sortOccupiedMinutes(dateOccupied));
             return;
           }
-          const resolved = findAvailableOneMinuteWindow(blockingIntervals, start);
+          const duration = Math.max(1, end - start);
+          const resolved = findAvailableTaskWindow(blockingIntervals, start, duration, this.config.timeSlotMinutes);
           applyOccurrenceWindow(task, occurrence.date, resolved.startTime, resolved.endTime);
           dateOccupied.push({ taskId: occurrence.taskId, start: resolved.start, end: resolved.end });
           occupied.set(occurrence.date, sortOccupiedMinutes(dateOccupied));
@@ -2094,8 +2164,9 @@ export class ProjectManagementStore extends Events {
     const path = this.pathFor(CONFIG_FILE);
     const dataFolder = sanitizeFolder(this.config.dataFolder);
     const existing = await this.readJson<Partial<PluginConfig>>(path, isPartialPluginConfig);
+    const merged = { ...DEFAULT_CONFIG, ...this.config, ...(existing.value ?? {}), dataFolder };
     return {
-      config: { ...DEFAULT_CONFIG, ...this.config, ...(existing.value ?? {}), dataFolder },
+      config: { ...merged, uiThemeMode: normalizeUiThemeMode(merged.uiThemeMode) },
       failedPaths: existing.ok ? [] : [existing.path!]
     };
   }
@@ -3334,6 +3405,105 @@ function sortOccupiedMinutes<T extends OccupiedInterval>(intervals: T[]): T[] {
 
 function hasTimeOverlap(intervals: OccupiedInterval[], start: number, end: number): boolean {
   return intervals.some((interval) => start < interval.end && end > interval.start);
+}
+
+function syncSeriesCompletionWithStatusTransition(task: Task, previousStatus: TaskStatus): void {
+  if (task.kind !== "simple") {
+    return;
+  }
+  const stamp = toIsoLocal(now());
+  const today = toDateKey(now());
+  if (previousStatus !== "done" && task.status === "done") {
+    if (isPermanentCount(task.recurrenceCount)) {
+      const completedDates = task.occurrenceStates.filter((item) => Boolean(item.completedAt)).map((item) => item.date);
+      const datesToEnsure = completedDates.length > 0 ? completedDates : [today];
+      datesToEnsure.forEach((date) => {
+        appendOccurrenceDate(task, date);
+        task.occurrenceStates = upsertOccurrenceState(task, date, {
+          completedSubtaskIds: [],
+          completedAt: getOccurrenceState(task, date)?.completedAt ?? stamp
+        });
+      });
+      task.recurrenceCount = Math.max(1, task.occurrenceStates.length);
+      task.recurrenceUntil = null;
+      return;
+    }
+    const targetCount = Math.max(1, task.recurrenceCount ?? task.occurrenceDates.length);
+    const datesToComplete = task.occurrenceDates.slice(0, targetCount);
+    if (datesToComplete.length === 0) {
+      datesToComplete.push(task.date || today);
+    }
+    datesToComplete.forEach((date) => {
+      appendOccurrenceDate(task, date);
+      task.occurrenceStates = upsertOccurrenceState(task, date, {
+        completedSubtaskIds: [],
+        completedAt: getOccurrenceState(task, date)?.completedAt ?? stamp
+      });
+    });
+    return;
+  }
+
+  if (previousStatus === "done" && task.status !== "done") {
+    if (isSingleOccurrenceSeries(task)) {
+      task.occurrenceStates = [];
+      return;
+    }
+    const targetCount = Math.max(1, task.recurrenceCount ?? task.occurrenceDates.length);
+    if (!isPermanentCount(task.recurrenceCount) && task.occurrenceStates.length >= targetCount && task.occurrenceStates.length > 0) {
+      const sorted = [...task.occurrenceStates].sort((a, b) => compareDateKeys(a.date, b.date));
+      const todayIdx = sorted.findIndex((item) => item.date === today);
+      if (todayIdx >= 0) {
+        sorted.splice(todayIdx, 1);
+      } else {
+        sorted.pop();
+      }
+      task.occurrenceStates = sorted;
+    }
+  }
+}
+
+function findAvailableTaskWindow(
+  intervals: OccupiedInterval[],
+  preferredStart: number,
+  duration: number,
+  timeSlotMinutes = 15
+): { start: number; end: number; startTime: string; endTime: string } {
+  const sorted = sortOccupiedMinutes(intervals);
+  const safeDuration = Math.max(1, Math.min(duration, 12 * 60));
+  const slot = Math.max(1, Math.min(60, timeSlotMinutes || 15));
+  const maxStart = 24 * 60 - safeDuration;
+  const clampedStart = Math.min(Math.max(preferredStart, 0), Math.max(0, maxStart));
+
+  const tryWindowSearch = (step: number, dur: number): number | null => {
+    const limit = 24 * 60 - dur;
+    const alignedPreferred = step > 1 ? Math.ceil(clampedStart / step) * step : clampedStart;
+    for (let minute = alignedPreferred; minute <= limit; minute += step) {
+      if (!hasTimeOverlap(sorted, minute, minute + dur)) {
+        return minute;
+      }
+    }
+    const alignedZero = 0;
+    for (let minute = alignedZero; minute < Math.min(alignedPreferred, limit + 1); minute += step) {
+      if (!hasTimeOverlap(sorted, minute, minute + dur)) {
+        return minute;
+      }
+    }
+    return null;
+  };
+
+  const fullSlotAttempt =
+    (slot > 1 ? tryWindowSearch(slot, safeDuration) : null) ??
+    tryWindowSearch(1, safeDuration);
+  if (fullSlotAttempt !== null) {
+    return {
+      start: fullSlotAttempt,
+      end: fullSlotAttempt + safeDuration,
+      startTime: formatMinutesToTime(fullSlotAttempt),
+      endTime: formatMinutesToTime(fullSlotAttempt + safeDuration)
+    };
+  }
+
+  return findAvailableOneMinuteWindow(sorted, preferredStart);
 }
 
 function findAvailableOneMinuteWindow(

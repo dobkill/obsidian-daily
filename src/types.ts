@@ -174,9 +174,13 @@ export type ProgressPage = {
   updatedAt: string;
 };
 
+export type UiThemeMode = "obsidian" | "light" | "dark";
+
 export type PluginConfig = {
   version: string;
   dataFolder: string;
+  uiThemeMode: UiThemeMode;
+  flattenSingleChildContainers: boolean;
   overviewTab1Name: string;
   overviewTab2Name: string;
   dialogTabName: string;
@@ -193,6 +197,9 @@ export type PluginConfig = {
   defaultDialogTarget: DialogTarget;
   noteAppendHeader: AppendHeaderConfig;
   dailyNoteHeader: AppendHeaderConfig;
+  desktopTimelineAlwaysOnTop: boolean;
+  desktopTimelineOpacity: number;
+  desktopTimelineShowCompleted: boolean;
 };
 
 export type DialogTarget = "daily-note" | "task-note" | "quick-task" | "mindmap";

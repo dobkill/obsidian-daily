@@ -1,7 +1,10 @@
 import { App, ButtonComponent, Modal, Notice } from "obsidian";
+import { UiThemeMode } from "../types";
+import { applyPmThemeMode } from "../utils/themeMode";
 
 type TextEntryModalOptions = {
   title: string;
+  uiThemeMode?: UiThemeMode;
   description?: string;
   placeholder?: string;
   confirmText?: string;
@@ -21,6 +24,7 @@ export class TextEntryModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("pm-modal");
+    applyPmThemeMode(contentEl, { uiThemeMode: this.options.uiThemeMode ?? "obsidian" });
     contentEl.createEl("h2", { text: this.options.title });
     if (this.options.description) {
       contentEl.createDiv({ cls: "pm-muted", text: this.options.description });

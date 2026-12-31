@@ -1,0 +1,560 @@
+/* ==========================================================================
+   Proposal G: Task Overview — Top Dual Dashboard + 4 Time-of-Day Swimlanes
+   ========================================================================== */
+
+.pm-g-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 1. Top Dual Dashboard Cards (Left Progress & 7-Day Rings | Right 30-Day Bars & Mini Heatmap) */
+.pm-g-top-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 14px;
+}
+
+.pm-g-dash-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--pm-radius-lg);
+  border: 1px solid var(--pm-border);
+  border-top: 3px solid var(--pm-accent);
+  background: var(--pm-sheet);
+  box-shadow: var(--pm-shadow-card);
+}
+
+.pm-g-date-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pm-g-date-title {
+  margin: 0;
+  font-size: 1.24rem;
+  font-weight: 750;
+  color: var(--pm-text-strong);
+  line-height: 1.25;
+}
+
+.pm-g-date-sub {
+  margin-top: 3px;
+  font-size: 0.8rem;
+  color: var(--pm-text-sub);
+}
+
+.pm-g-progress-And-rings {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pm-g-main-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1 1 170px;
+  min-width: 150px;
+}
+
+.pm-g-main-progress-text {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--pm-text-sub);
+}
+
+/* 7 Mini Circular Day-Rings (Mon - Sun) */
+.pm-g-week-rings {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pm-view button.pm-g-ring-day {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 5px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.pm-view button.pm-g-ring-day:hover {
+  background: var(--pm-hover-row) !important;
+}
+
+.pm-view button.pm-g-ring-day.is-selected {
+  background: var(--pm-accent-bg) !important;
+  border-color: var(--pm-accent-border) !important;
+}
+
+.pm-g-mini-ring-svg {
+  width: 24px;
+  height: 24px;
+  transform: rotate(-90deg);
+}
+
+.pm-g-mini-ring-track {
+  fill: none;
+  stroke: var(--pm-pill-track);
+  stroke-width: 3;
+}
+
+.pm-g-mini-ring-arc {
+  fill: none;
+  stroke: var(--pm-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.pm-g-ring-day-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--pm-text-sub);
+}
+
+.pm-g-ring-day.is-selected .pm-g-ring-day-label {
+  color: var(--pm-accent-text);
+  font-weight: 700;
+}
+
+/* Right Top Card: 30-Day Emerald Rounded Bar Chart + Mini Heatmap Trigger */
+.pm-g-trend-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pm-g-trend-title {
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--pm-text-sub);
+}
+
+.pm-g-trend-body {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+
+.pm-g-bar-sparkline {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+  height: 68px;
+  flex: 1 1 auto;
+  padding-top: 4px;
+}
+
+.pm-g-bar-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+
+.pm-g-bar-fill {
+  width: 100%;
+  min-height: 4px;
+  border-radius: 999px;
+  background: var(--pm-accent);
+  opacity: 0.86;
+  transition: height 200ms ease, opacity 120ms ease;
+}
+
+.pm-g-bar-fill.is-zero {
+  background: var(--pm-pill-track);
+  opacity: 1;
+}
+
+.pm-g-bar-col:hover .pm-g-bar-fill {
+  opacity: 1;
+}
+
+.pm-view button.pm-g-mini-heat-trigger {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px !important;
+  height: auto !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--pm-border) !important;
+  background: var(--pm-sheet-subtle) !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.pm-view button.pm-g-mini-heat-trigger:hover,
+.pm-view button.pm-g-mini-heat-trigger.is-open {
+  border-color: var(--pm-accent-border) !important;
+  background: var(--pm-accent-bg) !important;
+}
+
+.pm-g-mini-heat-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 7px);
+  grid-template-rows: repeat(4, 7px);
+  gap: 2.5px;
+}
+
+.pm-g-mini-heat-cell {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--pm-heat-0);
+}
+
+.pm-g-mini-heat-cell.level-1 { background: var(--pm-heat-1); }
+.pm-g-mini-heat-cell.level-2 { background: var(--pm-heat-2); }
+.pm-g-mini-heat-cell.level-3 { background: var(--pm-heat-3); }
+.pm-g-mini-heat-cell.level-4 { background: var(--pm-heat-4); }
+
+.pm-g-mini-heat-caption {
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--pm-text-sub);
+  white-space: nowrap;
+}
+
+/* Expandable Full 365-Day Emerald Heatmap Drawer */
+.pm-g-heatmap-drawer {
+  padding: 15px 18px;
+  border-radius: var(--pm-radius-lg);
+  border: 1px solid var(--pm-border);
+  background: var(--pm-sheet);
+  box-shadow: var(--pm-shadow-card);
+}
+
+.pm-g-heatmap-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.pm-g-heatmap-drawer-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 680;
+  color: var(--pm-text-strong);
+}
+
+/* 2. Four Vertical Time-of-Day Swimlane Columns */
+.pm-g-swimlanes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  gap: 14px;
+  align-items: stretch;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.pm-g-lane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 410px;
+  padding: 14px 13px;
+  border-radius: var(--pm-radius-lg);
+  border: 1px solid var(--pm-border);
+  background: var(--pm-sheet);
+  box-shadow: var(--pm-shadow-card);
+}
+
+.pm-g-lane.is-active-zone {
+  background: var(--pm-accent-lane);
+  border-color: var(--pm-accent-border);
+}
+
+.pm-g-lane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pm-g-lane-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 680;
+}
+
+.pm-g-lane-pill.is-morning {
+  color: var(--pm-blue-text);
+  background: var(--pm-blue-bg);
+}
+
+.pm-g-lane-pill.is-afternoon {
+  color: var(--pm-emerald-text);
+  background: var(--pm-emerald-bg);
+}
+
+.pm-g-lane-pill.is-evening {
+  color: var(--pm-violet-text);
+  background: var(--pm-violet-bg);
+}
+
+.pm-g-lane-pill.is-backlog {
+  color: var(--pm-amber-text);
+  background: var(--pm-amber-bg);
+}
+
+.pm-g-lane-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1 1 auto;
+}
+
+.pm-g-lane-empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 10px;
+  color: var(--pm-text-dim);
+  font-size: 0.79rem;
+  text-align: center;
+}
+
+/* Elevated Task Cards inside Swimlanes */
+.pm-g-task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-card);
+  box-shadow: var(--pm-shadow-pill);
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.pm-g-task-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--pm-border-strong);
+}
+
+.pm-g-task-card.is-current {
+  border: 1.6px solid var(--pm-accent);
+  background: color-mix(in srgb, var(--pm-accent) 7%, var(--pm-card));
+  box-shadow: 0 4px 14px var(--pm-accent-glow);
+}
+
+.pm-g-task-card.is-complete {
+  opacity: 0.68;
+  background: var(--pm-sheet-subtle);
+}
+
+.pm-g-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pm-g-card-check-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pm-view button.pm-g-card-title {
+  font-size: 0.86rem;
+  font-weight: 620;
+  line-height: 1.38;
+  color: var(--pm-text-strong);
+  word-break: break-word;
+}
+
+.pm-view button.pm-g-card-title:hover {
+  color: var(--pm-accent-text);
+}
+
+.pm-g-task-card.is-complete button.pm-g-card-title {
+  text-decoration: line-through;
+  color: var(--pm-text-sub);
+}
+
+.pm-g-card-time {
+  font-size: 0.75rem;
+  font-weight: 560;
+  color: var(--pm-text-sub);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.pm-g-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-left: 25px;
+  flex-wrap: wrap;
+}
+
+.pm-g-card-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.pm-g-card-step-hint {
+  font-size: 0.71rem;
+  color: var(--pm-text-dim);
+}
+
+/* Multi-Child Compact Checklist inside a Single Swimlane Container Card */
+.pm-g-card-children {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 8px;
+  margin-left: 8px;
+  border-left: 2px solid var(--pm-border);
+}
+
+.pm-g-child-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.pm-g-child-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+/* Contribution Heatmap Matrix */
+.pm-contribution-heatmap {
+  --pm-contribution-column-gap: clamp(2px, 0.3vw, 4px);
+  --pm-contribution-row-gap: 3px;
+  --pm-contribution-axis-width: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pm-contribution-date-header {
+  display: grid;
+  grid-template-columns: var(--pm-contribution-axis-width) repeat(var(--pm-heatmap-cols, 53), minmax(0, 1fr));
+  column-gap: var(--pm-contribution-column-gap);
+}
+
+.pm-contribution-date-label {
+  color: var(--pm-text-dim);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.pm-contribution-body {
+  display: grid;
+  grid-template-columns: var(--pm-contribution-axis-width) minmax(0, 1fr);
+  column-gap: var(--pm-contribution-column-gap);
+}
+
+.pm-contribution-weekday-axis {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  row-gap: var(--pm-contribution-row-gap);
+}
+
+.pm-contribution-weekday-label {
+  display: flex;
+  align-items: center;
+  color: var(--pm-text-dim);
+  font-size: 0.66rem;
+}
+
+.pm-contribution-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--pm-heatmap-cols, 53), minmax(0, 1fr));
+  grid-template-rows: repeat(7, auto);
+  column-gap: var(--pm-contribution-column-gap);
+  row-gap: var(--pm-contribution-row-gap);
+}
+
+.pm-view button.pm-contribution-cell {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: auto !important;
+  min-height: 7px !important;
+  aspect-ratio: 1 / 1;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 2.5px !important;
+  background: var(--pm-heat-0) !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.pm-contribution-cell.is-empty {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.pm-view button.pm-contribution-cell.level-1,
+.pm-contribution-level-swatch.level-1 { background: var(--pm-heat-1) !important; }
+.pm-view button.pm-contribution-cell.level-2,
+.pm-contribution-level-swatch.level-2 { background: var(--pm-heat-2) !important; }
+.pm-view button.pm-contribution-cell.level-3,
+.pm-contribution-level-swatch.level-3 { background: var(--pm-heat-3) !important; }
+.pm-view button.pm-contribution-cell.level-4,
+.pm-contribution-level-swatch.level-4 { background: var(--pm-heat-4) !important; }
+
+.pm-view button.pm-contribution-cell.is-today {
+  outline: 1.5px solid var(--pm-accent);
+  outline-offset: 1px;
+}
+
+.pm-contribution-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--pm-text-dim);
+  font-size: 0.7rem;
+}
+
+.pm-contribution-level-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--pm-heat-0);
+}

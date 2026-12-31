@@ -1,7 +1,9 @@
-import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { Notice, Platform, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { DEFAULT_CONFIG, ProjectManagementStore } from "./storage/store";
 import { ProjectManagementSettingTab } from "./settings";
 import { PluginConfig } from "./types";
+import { normalizeUiThemeMode } from "./utils/themeMode";
+import { DESKTOP_TIMELINE_VIEW_TYPE, DesktopTimelineView } from "./views/desktopTimelineView";
 import { DIALOG_VIEW_TYPE, QuickDialogView } from "./views/dialogView";
 import { OVERVIEW_VIEW_TYPE, OverviewView } from "./views/overviewView";
 import { TODAY_VIEW_TYPE, TodayTasksView } from "./views/todayView";
@@ -32,6 +34,7 @@ export default class ProjectManagementPlugin extends Plugin {
     this.registerView(OVERVIEW_VIEW_TYPE, (leaf) => new OverviewView(leaf, this));
     this.registerView(TODAY_VIEW_TYPE, (leaf) => new TodayTasksView(leaf, this));
     this.registerView(DIALOG_VIEW_TYPE, (leaf) => new QuickDialogView(leaf, this));
+    this.registerView(DESKTOP_TIMELINE_VIEW_TYPE, (leaf) => new DesktopTimelineView(leaf, this));
 
     this.addRibbonIcon("layout-dashboard", "打开项目总览", async () => {
       await this.activateOverviewView();
@@ -41,6 +44,13 @@ export default class ProjectManagementPlugin extends Plugin {
     });
     this.addRibbonIcon("message-square-plus", "打开快速记录", async () => {
       await this.activateDialogView();
+    });
+    this.addRibbonIcon("pin", "桌面今日时间线（打开 / 取消穿透）", async () => {
+      if (this.isDesktopTimelineOpen() && this.isDesktopTimelineClickThrough()) {
+        this.toggleDesktopTimelineClickThrough(false);
+        return;
+      }
+      await this.openDesktopTimeline();
     });
 
     this.addCommand({
@@ -59,6 +69,24 @@ export default class ProjectManagementPlugin extends Plugin {
       id: "open-quick-dialog",
       name: "打开快速记录",
       callback: async () => this.activateDialogView()
+    });
+
+    this.addCommand({
+      id: "open-desktop-timeline",
+      name: "打开桌面今日时间线悬浮窗",
+      callback: async () => this.openDesktopTimeline()
+    });
+
+    this.addCommand({
+      id: "toggle-desktop-timeline-click-through",
+      name: "切换桌面时间线鼠标点击穿透",
+      callback: () => this.toggleDesktopTimelineClickThrough()
+    });
+
+    this.addCommand({
+      id: "close-desktop-timeline",
+      name: "关闭桌面今日时间线悬浮窗",
+      callback: async () => this.closeDesktopTimeline()
     });
 
     this.addCommand({
@@ -86,6 +114,7 @@ export default class ProjectManagementPlugin extends Plugin {
     } catch (error) {
       console.error("Failed to flush project management data before unload", error);
     }
+    await this.app.workspace.detachLeavesOfType(DESKTOP_TIMELINE_VIEW_TYPE);
     await this.app.workspace.detachLeavesOfType(OVERVIEW_VIEW_TYPE);
     await this.app.workspace.detachLeavesOfType(TODAY_VIEW_TYPE);
     await this.app.workspace.detachLeavesOfType(DIALOG_VIEW_TYPE);
@@ -95,19 +124,116 @@ export default class ProjectManagementPlugin extends Plugin {
     const previousSettings = { ...this.settings };
     const nextSettings = { ...this.settings, ...patch };
     this.pendingSettings = {};
-    await this.store.setConfig(nextSettings);
-    this.settings = this.store.getConfig();
+    this.settings = nextSettings;
     try {
+      await this.store.setConfig(nextSettings);
+      this.settings = this.store.getConfig();
       await this.savePluginSettings();
+      this.refreshOpenViewHeaders();
     } catch (error) {
       this.settings = previousSettings;
       throw error;
     }
   }
 
+  getDesktopTimelineViews(): DesktopTimelineView[] {
+    return this.app.workspace
+      .getLeavesOfType(DESKTOP_TIMELINE_VIEW_TYPE)
+      .map((leaf) => leaf.view)
+      .filter((view): view is DesktopTimelineView => view instanceof DesktopTimelineView);
+  }
+
+  isDesktopTimelineOpen(): boolean {
+    return this.app.workspace
+      .getLeavesOfType(DESKTOP_TIMELINE_VIEW_TYPE)
+      .some((leaf) => leaf.view?.containerEl?.win && leaf.view.containerEl.win !== window);
+  }
+
+  isDesktopTimelineClickThrough(): boolean {
+    return this.getDesktopTimelineViews().some((view) => view.isClickThroughEnabled());
+  }
+
+  async openDesktopTimeline(forceNewPopout = false): Promise<void> {
+    if (!Platform.isDesktopApp) {
+      new Notice("桌面悬浮时间线仅支持桌面端 Obsidian");
+      return;
+    }
+
+    const leaves = this.app.workspace.getLeavesOfType(DESKTOP_TIMELINE_VIEW_TYPE);
+    const inMainLeaves = leaves.filter((leaf) => !leaf.view?.containerEl?.win || leaf.view.containerEl.win === window);
+    if (inMainLeaves.length > 0) {
+      await Promise.all(inMainLeaves.map((leaf) => leaf.detach()));
+    }
+
+    const existingPopoutLeaf = this.app.workspace
+      .getLeavesOfType(DESKTOP_TIMELINE_VIEW_TYPE)
+      .find((leaf) => leaf.view?.containerEl?.win && leaf.view.containerEl.win !== window);
+
+    if (existingPopoutLeaf && !forceNewPopout) {
+      const view = existingPopoutLeaf.view;
+      if (view instanceof DesktopTimelineView) {
+        view.focusHostWindow();
+      }
+      this.notifyDesktopTimelineStateChanged();
+      return;
+    }
+
+    const popoutLeaf = this.app.workspace.openPopoutLeaf({
+      size: {
+        width: 340,
+        height: 500
+      }
+    });
+    await popoutLeaf.setViewState({
+      type: DESKTOP_TIMELINE_VIEW_TYPE,
+      active: true
+    });
+    this.notifyDesktopTimelineStateChanged();
+  }
+
+  async closeDesktopTimeline(): Promise<void> {
+    const views = this.getDesktopTimelineViews();
+    views.forEach((view) => {
+      if (view.isClickThroughEnabled()) {
+        view.setClickThrough(false, false);
+      }
+    });
+    await this.app.workspace.detachLeavesOfType(DESKTOP_TIMELINE_VIEW_TYPE);
+    this.notifyDesktopTimelineStateChanged();
+  }
+
+  toggleDesktopTimelineClickThrough(forceState?: boolean): void {
+    const views = this.getDesktopTimelineViews();
+    if (views.length === 0) {
+      new Notice("请先打开桌面今日时间线悬浮窗");
+      return;
+    }
+    const targetState = forceState ?? !this.isDesktopTimelineClickThrough();
+    views.forEach((view) => view.setClickThrough(targetState));
+    this.notifyDesktopTimelineStateChanged();
+  }
+
+  notifyDesktopTimelineStateChanged(): void {
+    for (const type of [OVERVIEW_VIEW_TYPE, TODAY_VIEW_TYPE]) {
+      for (const leaf of this.app.workspace.getLeavesOfType(type)) {
+        const view = leaf.view as { render?: () => Promise<void> };
+        void view.render?.();
+      }
+    }
+  }
+
+  private refreshOpenViewHeaders(): void {
+    for (const type of [OVERVIEW_VIEW_TYPE, TODAY_VIEW_TYPE, DIALOG_VIEW_TYPE, DESKTOP_TIMELINE_VIEW_TYPE]) {
+      for (const leaf of this.app.workspace.getLeavesOfType(type)) {
+        (leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
+      }
+    }
+  }
+
   private async loadPluginSettings(): Promise<void> {
     const loaded = await this.loadData();
-    this.settings = { ...DEFAULT_CONFIG, ...(loaded ?? {}) };
+    const merged = { ...DEFAULT_CONFIG, ...(loaded ?? {}) };
+    this.settings = { ...merged, uiThemeMode: normalizeUiThemeMode(merged.uiThemeMode) };
   }
 
   private async savePluginSettings(): Promise<void> {
@@ -164,6 +290,7 @@ export default class ProjectManagementPlugin extends Plugin {
     try {
       await this.store.refreshFromDisk();
       this.settings = this.store.getConfig();
+      this.refreshOpenViewHeaders();
     } catch (error) {
       console.error("Failed to refresh project management data from disk", error);
       if (notifyOnError) {
